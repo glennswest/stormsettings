@@ -125,7 +125,7 @@ impl Desk {
         changed: impl FnMut(Vec<(String, String)>) -> bool + Send + 'static,
     ) {
         let desk = self.clone();
-        on_a_thread(async move {
+        on_a_thread(move || async move {
             let result = async {
                 let connection = desk.connect().await?;
                 let keys: Vec<&str> = keys.iter().map(String::as_str).collect();
@@ -140,7 +140,7 @@ impl Desk {
     /// Store a value; `failed` gets the reason where it is not.
     pub fn store(&self, key: String, value: String, failed: impl FnOnce(String) + Send + 'static) {
         let desk = self.clone();
-        on_a_thread(async move {
+        on_a_thread(move || async move {
             let result = async {
                 let connection = desk.connect().await?;
                 settings::store(&connection, &key, &value).await
@@ -154,7 +154,7 @@ impl Desk {
     }
 }
 
-fn on_a_thread(work: impl Future<Output = ()> + Send + 'static) {
+fn on_a_thread<F: Future<Output = ()>>(work: impl FnOnce() -> F + Send + 'static) {
     let spawned = std::thread::Builder::new()
         .name("stormdesk settings".into())
         .spawn(move || {
@@ -162,7 +162,7 @@ fn on_a_thread(work: impl Future<Output = ()> + Send + 'static) {
                 .enable_all()
                 .build()
             {
-                Ok(runtime) => runtime.block_on(work),
+                Ok(runtime) => runtime.block_on(work()),
                 Err(e) => warn!(%e, "no runtime for stormdesk's settings"),
             }
         });
@@ -191,17 +191,18 @@ mod tests {
     fn pair() -> (zbus::blocking::Connection, zbus::blocking::Connection) {
         let (a, b) = std::os::unix::net::UnixStream::pair().unwrap();
         let (a, b) = [a, b].map(|s| s.set_nonblocking(true).map(|()| s).unwrap()).into();
-        let runtime = tokio::runtime::Builder::new_current_thread()
-            .enable_all()
-            .build()
-            .unwrap();
+        // Kept for as long as the test's process: the connections run on it.
+        let runtime: &'static tokio::runtime::Runtime = Box::leak(Box::new(
+            tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()
+                .unwrap(),
+        ));
         let _in = runtime.enter();
         let (a, b) = (
             tokio::net::UnixStream::from_std(a).unwrap(),
             tokio::net::UnixStream::from_std(b).unwrap(),
         );
-        // Kept for as long as the test's process: the connections run on it.
-        let runtime: &'static tokio::runtime::Runtime = Box::leak(Box::new(runtime));
         std::thread::spawn(move || runtime.block_on(std::future::pending::<()>()));
         let server = std::thread::spawn(move || {
             let _in = runtime.enter();

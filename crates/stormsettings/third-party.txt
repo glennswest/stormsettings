@@ -1,0 +1,1 @@
+# Written by deploy/licences.py: name, version and licence of every crate Settings links.
