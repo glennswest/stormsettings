@@ -1,0 +1,37 @@
+# The example page as a program. `manifest-wasm.toml` is the same page as a component.
+id = "example"
+title = "Example"
+version = "0.1.0"
+api-version = "0.1"
+kind = "native"
+program = "example-page"
+icon = "preferences-desktop"
+group = "apps"
+search = ["sample", "demonstration"]
+
+[[setting]]
+id = "example.greet"
+type = "bool"
+default = true
+description = "Greet by name"
+
+[[setting]]
+id = "example.volume"
+type = "int"
+min = 0
+max = 10
+default = 5
+description = "How loud to greet"
+
+[[setting]]
+id = "example.manner"
+type = "choice"
+choices = ["plain", "formal"]
+default = "plain"
+description = "Manner of greeting"
+
+[[setting]]
+id = "example.name"
+type = "string"
+default = ""
+description = "Name to greet"

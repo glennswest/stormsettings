@@ -1,0 +1,226 @@
+//! An example settings page with one of every control. `main.rs` makes it a program; built for
+//! `wasm32-wasip2` this library is a Wasm component.
+
+use stormsettings_api::{
+    Block, Button, Context, Control, Dialog, Event, Level, Page, Row, Section, View,
+};
+
+/// The page's state.
+#[derive(Debug)]
+pub struct Example {
+    on: bool,
+    colour: usize,
+    number: i64,
+    text: String,
+    asking: bool,
+    selected: String,
+    second: (f32, f32),
+    ticks: u32,
+    fast: bool,
+    said: String,
+}
+
+const COLOURS: [&str; 3] = ["Red", "Green", "Blue"];
+
+impl Default for Example {
+    fn default() -> Self {
+        Self {
+            on: false,
+            colour: 0,
+            number: 3,
+            text: String::new(),
+            asking: false,
+            selected: "one".into(),
+            second: (110.0, 20.0),
+            ticks: 0,
+            fast: false,
+            said: "Ready".into(),
+        }
+    }
+}
+
+impl Example {
+    fn blocks(&self) -> Vec<Block> {
+        let block = |id: &str, (x, y): (f32, f32)| Block {
+            id: id.into(),
+            label: id.into(),
+            x,
+            y,
+            width: 80.0,
+            height: 50.0,
+            selected: self.selected == id,
+        };
+        vec![block("one", (20.0, 20.0)), block("two", self.second)]
+    }
+
+    /// A file named by the deep link's argument: a component reads only what it was granted.
+    fn read(&mut self, path: &str) {
+        let read = std::fs::read_to_string(path);
+        let written = std::fs::write(format!("{path}.new"), "x");
+        self.said = match read {
+            Ok(text) => format!("Read {}; write {}", text.trim(), written.is_ok()),
+            Err(_) => format!("Refused; write {}", written.is_ok()),
+        };
+    }
+
+    /// Ask a D-Bus service; in a component only.
+    #[cfg(target_arch = "wasm32")]
+    fn call(&mut self, service: &str) {
+        use stormsettings_api::{Bus, Call};
+        let call = Call {
+            bus: Bus::Session,
+            service: service.into(),
+            path: "/org/freedesktop/DBus".into(),
+            interface: "org.freedesktop.DBus".into(),
+            method: "GetId".into(),
+            arguments: vec![],
+        };
+        self.said = match crate::stormsettings_component::dbus_call(&call) {
+            Ok(_) => "Called".into(),
+            Err(e) => e.to_string(),
+        };
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    fn call(&mut self, _: &str) {
+        self.said = "A native page has a D-Bus library".into();
+    }
+
+    /// What tests of the limits ask for (SET-103, SET-104).
+    fn misbehave(&mut self, how: &str) {
+        match how {
+            "loop" => loop {
+                std::hint::black_box(());
+            },
+            "memory" => {
+                let mut all: Vec<Vec<u8>> = Vec::new();
+                loop {
+                    all.push(std::hint::black_box(vec![1; 1 << 20]));
+                }
+            }
+            "end" => std::process::exit(3),
+            _ => {}
+        }
+    }
+}
+
+impl Page for Example {
+    fn render(&mut self, _: &mut Context) -> View {
+        let settings = ["greet", "volume", "manner", "name"]
+            .iter()
+            .fold(Section::new("Settings"), |s, k| {
+                s.row(Row::setting(format!("example.{k}")))
+            });
+        let choice = Control::Choice {
+            options: COLOURS.map(String::from).to_vec(),
+            selected: Some(self.colour),
+        };
+        let number = Control::Number {
+            min: 0,
+            max: 10,
+            step: 1,
+            value: self.number,
+        };
+        let text = Control::Text {
+            value: self.text.clone(),
+            placeholder: "Type here".into(),
+            password: false,
+            focus: false,
+        };
+        let progress = Control::Progress {
+            done: Some(self.number as f32 / 10.0),
+        };
+        let arrange = Control::Arrange {
+            width: 320.0,
+            height: 120.0,
+            blocks: self.blocks(),
+        };
+        let controls = Section::new("Controls")
+            .note("One of every control a page can have.")
+            .row(Row::new("lamp", "Lamp").subtitle("A switch").switch(self.on))
+            .row(Row::new("colour", "Colour").control(choice))
+            .row(Row::new("number", "Number").control(number))
+            .row(Row::new("text", "Text").control(text))
+            .row(Row::new("done", "Progress").control(progress))
+            .row(
+                Row::new("link", "Search")
+                    .subtitle("A row to click")
+                    .icon("system-search")
+                    .clickable(),
+            )
+            .row(
+                Row::new("actions", "Buttons")
+                    .buttons([Button::new("ask", "Ask").primary(), Button::new("fast", "Tick")]),
+            )
+            .row(Row::new("blocks", "Blocks").control(arrange));
+        let mut view = View::new()
+            .status(Level::Info, self.said.clone())
+            .section(controls)
+            .section(settings);
+        if self.asking {
+            view = view.dialog(Dialog {
+                title: "Really?".into(),
+                text: "A page can ask.".into(),
+                rows: vec![Row::new("secret", "Password").control(Control::Text {
+                    value: String::new(),
+                    placeholder: String::new(),
+                    password: true,
+                    focus: true,
+                })],
+                buttons: vec![Button::new("no", "No"), Button::new("yes", "Yes").primary()],
+            });
+        }
+        if self.fast {
+            view = view.refresh_ms(100);
+        }
+        view
+    }
+
+    fn handle(&mut self, event: Event, cx: &mut Context) {
+        match event {
+            Event::Opened { argument: Some(a) } => match a.split_once('=') {
+                Some(("read", path)) => self.read(path),
+                Some(("call", service)) => self.call(service),
+                Some(("do", how)) => self.misbehave(how),
+                Some(("set", name)) => cx.set("example.name", name),
+                _ => self.said = format!("Opened with {a}"),
+            },
+            Event::Clicked { id } => match id.as_str() {
+                "link" => cx.open("search", Some("example".into())),
+                "ask" => self.asking = true,
+                "fast" => self.fast = true,
+                "yes" | "no" => {
+                    self.asking = false;
+                    self.said = format!("Answered {id}");
+                }
+                _ => {}
+            },
+            Event::DialogClosed => {
+                self.asking = false;
+                self.said = "Not answered".into();
+            }
+            Event::Switched { on, .. } => self.on = on,
+            Event::Chosen { index, .. } => self.colour = index,
+            Event::Number { value, .. } => self.number = value,
+            Event::Edited { id, text } if id == "text" => self.text = text,
+            Event::Submitted { id, text } if id == "text" => {
+                self.said = format!("Got {text}");
+                self.text.clear();
+            }
+            Event::BlockPressed { block, .. } => self.selected = block,
+            Event::BlockMoved { block, x, y, .. } => {
+                if block == "two" {
+                    self.second = (x, y);
+                }
+            }
+            Event::Setting(s) => self.said = format!("{} is {}", s.key, s.value),
+            Event::Tick => {
+                self.ticks += 1;
+                self.said = format!("Ticked {}", if self.ticks > 1 { "again" } else { "once" });
+            }
+            _ => {}
+        }
+    }
+}
+
+stormsettings_api::export_page!(Example::default());

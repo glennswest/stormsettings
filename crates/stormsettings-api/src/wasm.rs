@@ -42,7 +42,7 @@ world settings-page {
 }
 "#,
                 world: "settings-page",
-                runtime_path: "::stormsettings_api::wit_bindgen::rt",
+                runtime_path: "stormsettings_api::wit_bindgen::rt",
             });
 
             struct Component;

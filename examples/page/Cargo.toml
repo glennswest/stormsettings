@@ -1,0 +1,19 @@
+[package]
+name = "example-page"
+description = "An example settings page: one crate, a program and a Wasm component"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+stormsettings-api.workspace = true
+
+[lints]
+workspace = true
