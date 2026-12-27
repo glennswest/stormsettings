@@ -101,7 +101,7 @@ mod tests {
 
     #[test]
     fn set_112_kinds_take_only_their_values() {
-        let int = key(Kind::Int { min: 1, max: 9, step: 1 }, 5);
+        let int = key(Kind::Int { min: 1, max: 9, step: 1 }, 5i64);
         assert_eq!(int.parse("9"), Some(Value::Int(9)));
         assert_eq!(int.parse("10"), None);
         assert_eq!(int.parse("x"), None);
@@ -116,6 +116,6 @@ mod tests {
     #[test]
     fn values_are_plain_in_json() {
         let all: Vec<Value> = serde_json::from_str("[true, 5, \"x\"]").unwrap();
-        assert_eq!(all, [true.into(), 5.into(), "x".into()]);
+        assert_eq!(all, [true.into(), 5i64.into(), "x".into()]);
     }
 }
