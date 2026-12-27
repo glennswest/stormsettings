@@ -1,0 +1,44 @@
+[workspace]
+resolver = "3"
+members = ["crates/stormsettings-api", "crates/stormsettings", "examples/page"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+authors = ["Glenn West"]
+repository = "https://github.com/glennswest/stormsettings"
+rust-version = "1.90"
+
+[workspace.dependencies]
+stormsettings-api = { path = "crates/stormsettings-api", version = "0.1.0" }
+# stormdesk's platform (Slint on the Rust Wayland client), theme and icon lookup. All at one commit,
+# with the patches below.
+stormdesk-model = { git = "https://github.com/glennswest/stormdesk", rev = "de17c684f0dc8795f1519d2c74fa81eeaf86e411" }
+stormdesk-platform = { git = "https://github.com/glennswest/stormdesk", rev = "de17c684f0dc8795f1519d2c74fa81eeaf86e411" }
+stormdesk-proto = { git = "https://github.com/glennswest/stormdesk", rev = "de17c684f0dc8795f1519d2c74fa81eeaf86e411" }
+stormdesk-theme = { git = "https://github.com/glennswest/stormdesk", rev = "de17c684f0dc8795f1519d2c74fa81eeaf86e411" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+toml = "0.9"
+
+[workspace.lints.rust]
+# Zero build warnings (stormcentral#193).
+warnings = "deny"
+unsafe_code = "deny"
+missing_debug_implementations = "warn"
+
+[workspace.lints.clippy]
+unwrap_used = "warn"
+expect_used = "warn"
+
+[profile.release]
+# As in stormdesk: with stormrt no panic is caught in a program made with link-time optimisation.
+lto = "off"
+codegen-units = 1
+
+# A git dependency's own patches do not apply here, so stormdesk's are repeated: fonts are found in
+# Rust instead of through a C library.
+[patch.crates-io]
+fontique = { git = "https://github.com/glennswest/stormdesk", rev = "de17c684f0dc8795f1519d2c74fa81eeaf86e411" }

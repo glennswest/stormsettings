@@ -1,0 +1,22 @@
+[package]
+name = "stormsettings-api"
+description = "The page API of the stormsettings Settings app: write a settings page in your own project"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+toml.workspace = true
+
+# A page made into a Wasm component (`export_page!`).
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wit-bindgen = { version = "0.64", default-features = false, features = ["macros", "realloc", "std"] }
+
+[lints]
+workspace = true

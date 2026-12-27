@@ -1,0 +1,23 @@
+package stormsettings:page@0.1.0;
+
+/// What Settings offers a page. Messages are those of the `stormsettings-api` crate, in JSON.
+interface host {
+    variant call-error {
+        /// The page's manifest does not name this bus and service, or it was not granted (SET-105).
+        denied,
+        /// The service did not answer, or answered with an error.
+        failed(string),
+    }
+
+    /// Call a D-Bus method: a `Call` in JSON; the reply's fields as a JSON array.
+    dbus-call: func(request: string) -> result<string, call-error>;
+}
+
+/// A settings page (SET-104). It may also use WASI 0.2, in which it finds the directories it was
+/// granted, and no network.
+world settings-page {
+    import host;
+
+    /// Take one `ToPage` message and answer with `FromPage` messages.
+    export message: func(message: string) -> list<string>;
+}

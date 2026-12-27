@@ -1,0 +1,5 @@
+[toolchain]
+channel = "stable"
+components = ["rustfmt", "clippy"]
+# Wasm pages (SET-104): the tests build the example page as one.
+targets = ["wasm32-wasip2"]
