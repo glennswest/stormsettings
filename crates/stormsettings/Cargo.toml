@@ -1,0 +1,45 @@
+[package]
+name = "stormsettings"
+description = "The Settings app for StormCOS Lite and stormdesk: a host for settings pages"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+stormsettings-api.workspace = true
+stormdesk-model.workspace = true
+stormdesk-platform.workspace = true
+stormdesk-proto.workspace = true
+stormdesk-theme.workspace = true
+anyhow = "1"
+serde.workspace = true
+serde_json.workspace = true
+toml.workspace = true
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+tokio = { version = "1", features = ["rt", "time", "sync"] }
+zbus = { version = "5", default-features = false, features = ["tokio", "blocking-api"] }
+# As in stormdesk: the software renderer, on stormdesk-platform (no backend of Slint's).
+slint = { version = "1.19", default-features = false, features = ["std", "compat-1-2", "renderer-software", "software-renderer-path"] }
+# Wasm pages (SET-104). Only what they need: no cache, no debugger, no profiler.
+wasmtime = { version = "52", default-features = false, features = ["runtime", "std", "cranelift", "component-model", "async", "parallel-compilation"] }
+wasmtime-wasi = { version = "52", default-features = false, features = ["p2"] }
+
+[build-dependencies]
+slint-build = "1.19"
+stormdesk-theme.workspace = true
+
+[dev-dependencies]
+example-page = { path = "../../examples/page" }
+futures-util = { version = "0.3", default-features = false }
+i-slint-backend-testing = "=1.19.1"
+png = "0.18"
+# A service to test against, over a socket pair.
+zbus = { version = "5", default-features = false, features = ["tokio", "blocking-api", "p2p"] }
+
+# Slint's generated code carries #[allow(unsafe_code)], which `forbid` rejects.
+[lints]
+workspace = true
