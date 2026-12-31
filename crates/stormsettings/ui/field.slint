@@ -1,13 +1,15 @@
 import { Tokens } from "tokens.slint";
 
+// A line of text. It shows `value`, and what is typed over it until `value` is another.
 export component Field inherits Rectangle {
+    in property <string> label;
+    in property <string> value;
     in property <bool> secret;
     in property <bool> enabled: true;
     in property <string> placeholder;
     in property <bool> focus-requested;
-    in-out property <string> text <=> input.text;
     callback edited(string);
-    callback accepted();
+    callback accepted(string);
 
     width: 220px;
     height: Tokens.panel-height;
@@ -15,8 +17,13 @@ export component Field inherits Rectangle {
     background: Tokens.surface-0;
     border-width: input.has-focus ? 2px : 1px;
     border-color: input.has-focus ? Tokens.focus-ring : Tokens.surface-3;
-    init => { if root.focus-requested { input.focus(); } }
-    if root.text == "" : Text {
+    init => {
+        input.text = root.value;
+        if root.focus-requested { input.focus(); }
+    }
+    // Only another text is set: the cursor stays where the user has it.
+    changed value => { if input.text != root.value { input.text = root.value; } }
+    if input.text == "" : Text {
         x: Tokens.space-3;
         width: parent.width - 2 * Tokens.space-3;
         height: 100%;
@@ -30,14 +37,17 @@ export component Field inherits Rectangle {
         height: 100%;
         enabled: root.enabled;
         input-type: root.secret ? InputType.password : InputType.text;
+        accessible-label: root.label;
+        // A password is not told to screen readers either.
+        accessible-value: root.secret ? "" : self.text;
         single-line: true;
-        color: Tokens.text-primary;
+        color: root.enabled ? Tokens.text-primary : Tokens.text-disabled;
         selection-background-color: Tokens.accent;
         selection-foreground-color: Tokens.accent-text;
         font-size: Tokens.font-1;
         font-family: Tokens.font-family;
         vertical-alignment: center;
         edited => { root.edited(self.text); }
-        accepted => { root.accepted(); }
+        accepted => { root.accepted(self.text); }
     }
 }

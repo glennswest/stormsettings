@@ -18,6 +18,12 @@ pub struct Example {
     ticks: u32,
     fast: bool,
     said: String,
+    /// Rows above the controls, for tests of a view that grows.
+    more: usize,
+    /// Not available until the page is asked again (SET-109).
+    away: bool,
+    /// Fail in `stop`, which shows that it was called (SET-104).
+    fail_at_stop: bool,
 }
 
 const COLOURS: [&str; 3] = ["Red", "Green", "Blue"];
@@ -35,6 +41,9 @@ impl Default for Example {
             ticks: 0,
             fast: false,
             said: "Ready".into(),
+            more: 0,
+            away: false,
+            fail_at_stop: false,
         }
     }
 }
@@ -86,7 +95,7 @@ impl Example {
         self.said = "A native page has a D-Bus library".into();
     }
 
-    /// What tests of the limits ask for (SET-103, SET-104).
+    /// What tests of the host ask for (SET-103, SET-104, SET-109, SET-118).
     fn misbehave(&mut self, how: &str) {
         match how {
             "loop" => loop {
@@ -99,12 +108,32 @@ impl Example {
                 }
             }
             "end" => std::process::exit(3),
+            "stop" => self.fail_at_stop = true,
+            "away" => self.away = true,
+            "more" => self.more += 1,
+            "rows" => self.more = stormsettings_api::MAX_ROWS,
+            "huge" => self.said = "x".repeat(stormsettings_api::MAX_MESSAGE),
+            "flood" => {
+                use std::io::Write as _;
+                let mut out = std::io::stdout().lock();
+                while writeln!(out, r#"{{"available":true}}"#).is_ok() {}
+            }
             _ => {}
         }
     }
 }
 
 impl Page for Example {
+    fn available(&mut self, _: &mut Context) -> bool {
+        !self.away
+    }
+
+    fn stop(&mut self) {
+        if self.fail_at_stop {
+            std::process::exit(3);
+        }
+    }
+
     fn render(&mut self, _: &mut Context) -> View {
         let settings = ["greet", "volume", "manner", "name"]
             .iter()
@@ -135,8 +164,11 @@ impl Page for Example {
             height: 120.0,
             blocks: self.blocks(),
         };
-        let controls = Section::new("Controls")
-            .note("One of every control a page can have.")
+        let more = (0..self.more).fold(
+            Section::new("Controls").note("One of every control a page can have."),
+            |section, n| section.row(Row::new(format!("more-{n}"), format!("Row {n}"))),
+        );
+        let controls = more
             .row(
                 Row::new("lamp", "Lamp")
                     .subtitle("A switch")
@@ -218,6 +250,7 @@ impl Page for Example {
                 }
             }
             Event::Setting(s) => self.said = format!("{} is {}", s.key, s.value),
+            Event::Woken => self.away = false,
             Event::Tick => {
                 self.ticks += 1;
                 self.said = format!("Ticked {}", if self.ticks > 1 { "again" } else { "once" });

@@ -1,6 +1,7 @@
 import { Tokens } from "tokens.slint";
 
 export component Switch inherits Rectangle {
+    in property <string> label;
     in property <bool> on;
     in property <bool> enabled: true;
     callback toggled(bool);
@@ -11,7 +12,9 @@ export component Switch inherits Rectangle {
     background: !root.enabled ? Tokens.surface-3 : root.on ? Tokens.accent : Tokens.surface-2;
     border-width: 1px;
     border-color: focus.has-focus ? Tokens.focus-ring : Tokens.surface-3;
-    accessible-role: checkbox;
+    accessible-role: switch;
+    accessible-label: root.label;
+    accessible-checkable: true;
     accessible-checked: root.on;
     accessible-enabled: root.enabled;
     accessible-action-default => { if root.enabled { root.toggled(!root.on); } }

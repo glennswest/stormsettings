@@ -1,4 +1,4 @@
-//! About Settings (SET-121). The window adds Slint's attribution to it.
+//! About Settings (SET-121). The window adds the widget Slint's licence asks for.
 
 use std::sync::{Arc, Mutex, PoisonError};
 
@@ -75,5 +75,43 @@ impl Page for About {
             Section::new("Software in Settings"),
             |section, (name, licence)| section.row(row(&name, &licence)),
         ))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use stormsettings_api::{Driver, FromPage, ToPage};
+
+    #[test]
+    fn set_121_a_about_names_pages_versions_and_licences() {
+        let pages = Pages {
+            loaded: vec![("Wi-Fi (wifi)".into(), "1.2".into())],
+            refused: vec![("/pages/bad".into(), "unknown field `colour`".into())],
+            broken: Some("/etc/x.toml: broken".into()),
+        };
+        let mut driver = Driver::new(About(Arc::new(Mutex::new(pages))), None);
+        let answers = driver.message(ToPage::Start { settings: vec![] });
+        let Some(FromPage::View(view)) = answers.last() else {
+            panic!("no view: {answers:?}");
+        };
+        view.check().unwrap();
+        let has = |title: &str, subtitle: &str| {
+            view.rows()
+                .any(|r| r.title == title && r.subtitle.contains(subtitle))
+        };
+        assert!(has("Version", env!("CARGO_PKG_VERSION")));
+        assert!(has("Page API", API_VERSION));
+        assert!(has("UI toolkit", "Slint"));
+        assert!(has("Wi-Fi (wifi)", "1.2"));
+        assert!(has("/pages/bad", "colour"));
+        assert!(view.sections.iter().any(|s| s.note.contains("/etc/x.toml")));
+        assert!(licences().len() > 100);
+        for name in ["slint ", "wasmtime ", "zbus "] {
+            let found = licences()
+                .iter()
+                .any(|(n, licence)| n.starts_with(name) && !licence.is_empty());
+            assert!(found, "{name}");
+        }
     }
 }

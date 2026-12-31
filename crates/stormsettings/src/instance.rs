@@ -56,3 +56,54 @@ pub fn take_over(socket: &Path, close: impl Fn() + Send + 'static) -> std::io::R
         })?;
     Ok(())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::example::{Fixture, wait};
+    use std::process::{Child, Command, Stdio};
+
+    /// Where a program of the test below listens; it is this test, run again.
+    const AT: &str = "STORMSETTINGS_TEST_INSTANCE";
+
+    #[test]
+    fn set_111_a_the_newest_instance_stays() {
+        if let Some(socket) = std::env::var_os(AT) {
+            let socket = std::path::PathBuf::from(socket);
+            take_over(&socket, || std::process::exit(7)).unwrap();
+            std::fs::write(socket.with_extension(std::process::id().to_string()), "").unwrap();
+            loop {
+                std::thread::sleep(TO_CLOSE);
+            }
+        }
+        let fixture = Fixture::new();
+        let socket = fixture.path("s");
+        let start = || -> Child {
+            let child = Command::new(std::env::current_exe().unwrap())
+                .args([
+                    "--exact",
+                    "instance::tests::set_111_a_the_newest_instance_stays",
+                ])
+                .env(AT, &socket)
+                .stdout(Stdio::null())
+                .spawn()
+                .unwrap();
+            let up = socket.with_extension(child.id().to_string());
+            wait("the instance", || up.exists().then_some(()));
+            child
+        };
+        let mut first = start();
+        assert!(first.try_wait().unwrap().is_none());
+        let mut second = start();
+        // It listens only once the first is gone.
+        assert_eq!(first.wait().unwrap().code(), Some(7));
+        assert!(second.try_wait().unwrap().is_none());
+        second.kill().unwrap();
+        second.wait().unwrap();
+        // One that was killed leaves its socket; the next is not held up by it.
+        let mut third = start();
+        assert!(third.try_wait().unwrap().is_none());
+        third.kill().unwrap();
+        third.wait().unwrap();
+    }
+}

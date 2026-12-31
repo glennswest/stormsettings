@@ -1,0 +1,207 @@
+// A page's row and its control, the same on the page and in its dialog (SET-117).
+
+import { Tokens } from "tokens.slint";
+import { Button, ComboBox } from "widgets.slint";
+import { Field } from "field.slint";
+import { Switch } from "switch.slint";
+
+export struct BlockItem { id: string, label: string, x: float, y: float, width: float, height: float, selected: bool }
+export struct ButtonItem { id: string, label: string, primary: bool }
+export struct PageRow {
+    id: string, icon: string, icon-image: image, title: string, subtitle: string,
+    kind: string, enabled: bool, checked: bool, value: string,
+    decrease: bool, increase: bool, choices: [string], choice: int, secret: bool,
+    placeholder: string, focus-requested: bool, blocks: [BlockItem],
+    area-width: float, area-height: float, buttons: [ButtonItem],
+}
+
+// What the user does on a page.
+export global Page {
+    callback clicked(string);
+    callback switched(string, bool);
+    callback chosen(string, int);
+    callback number-step(string, bool);
+    callback edited(string, string);
+    callback submitted(string, string);
+    callback block-pressed(string, string);
+    callback block-moved(string, string, float, float);
+    // A block is held: a finger moves it, not the page under it.
+    in-out property <bool> arranging;
+}
+
+export component Icon inherits VerticalLayout {
+    in property <image> source;
+    alignment: center;
+    horizontal-stretch: 0;
+    Image { source: root.source; width: 24px; height: 24px; image-fit: contain; }
+}
+
+// Shows the page's choice: one just made shows once the page has taken it.
+component Choice inherits VerticalLayout {
+    in property <[string]> choices;
+    in property <int> index;
+    in property <bool> enabled;
+    callback selected(int);
+    changed index => { box.current-index = root.index; }
+    box := ComboBox {
+        model: root.choices;
+        current-index: root.index;
+        enabled: root.enabled;
+        selected(i) => {
+            root.selected(i);
+            self.current-index = root.index;
+        }
+    }
+}
+
+component Arrange inherits Rectangle {
+    in property <PageRow> data;
+    width: root.data.area-width * 1px;
+    height: root.data.area-height * 1px;
+    background: Tokens.surface-2;
+    for block in root.data.blocks : Rectangle {
+        property <length> dx;
+        property <length> dy;
+        x: block.x * 1px + self.dx;
+        y: block.y * 1px + self.dy;
+        width: block.width * 1px;
+        height: block.height * 1px;
+        background: block.selected ? Tokens.surface-3 : Tokens.surface-1;
+        border-color: block.selected ? Tokens.accent : Tokens.surface-3;
+        border-width: 1px;
+        accessible-role: button;
+        accessible-label: block.label;
+        accessible-enabled: root.data.enabled;
+        Text {
+            text: block.label;
+            color: root.data.enabled ? Tokens.text-primary : Tokens.text-disabled;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+        TouchArea {
+            enabled: root.data.enabled;
+            moved => {
+                if self.pressed {
+                    parent.dx += self.mouse-x - self.pressed-x;
+                    parent.dy += self.mouse-y - self.pressed-y;
+                }
+            }
+            pointer-event(e) => {
+                if e.button == PointerEventButton.left && e.kind == PointerEventKind.down {
+                    Page.arranging = true;
+                    Page.block-pressed(root.data.id, block.id);
+                }
+                if e.button == PointerEventButton.left && e.kind == PointerEventKind.up {
+                    Page.arranging = false;
+                    if parent.dx != 0 || parent.dy != 0 {
+                        Page.block-moved(root.data.id, block.id, (block.x * 1px + parent.dx) / 1px, (block.y * 1px + parent.dy) / 1px);
+                    }
+                    parent.dx = 0;
+                    parent.dy = 0;
+                }
+                if e.kind == PointerEventKind.cancel {
+                    Page.arranging = false;
+                    parent.dx = 0;
+                    parent.dy = 0;
+                }
+            }
+        }
+    }
+}
+
+component Control inherits VerticalLayout {
+    in property <PageRow> data;
+    alignment: center;
+    horizontal-stretch: 0;
+    if root.data.kind == "switch" : Switch {
+        label: root.data.title;
+        on: root.data.checked;
+        enabled: root.data.enabled;
+        toggled(on) => { Page.switched(root.data.id, on); }
+    }
+    if root.data.kind == "choice" : Choice {
+        choices: root.data.choices;
+        index: root.data.choice;
+        enabled: root.data.enabled;
+        selected(i) => { Page.chosen(root.data.id, i); }
+    }
+    if root.data.kind == "number" : HorizontalLayout {
+        spacing: Tokens.space-2;
+        Button { text: "−"; enabled: root.data.enabled && root.data.decrease; clicked => { Page.number-step(root.data.id, false); } }
+        Text { text: root.data.value; color: Tokens.text-primary; vertical-alignment: center; }
+        Button { text: "+"; enabled: root.data.enabled && root.data.increase; clicked => { Page.number-step(root.data.id, true); } }
+    }
+    if root.data.kind == "text" : Field {
+        label: root.data.title != "" ? root.data.title : root.data.placeholder;
+        value: root.data.value;
+        secret: root.data.secret;
+        enabled: root.data.enabled;
+        placeholder: root.data.placeholder;
+        focus-requested: root.data.focus-requested;
+        edited(text) => { Page.edited(root.data.id, text); }
+        accepted(text) => { Page.submitted(root.data.id, text); }
+    }
+    if root.data.kind == "buttons" : HorizontalLayout {
+        spacing: Tokens.space-2;
+        for button in root.data.buttons : Button {
+            text: button.label;
+            primary: button.primary;
+            enabled: root.data.enabled;
+            clicked => { Page.clicked(button.id); }
+        }
+    }
+    if root.data.kind == "progress" : Text { text: root.data.value; color: Tokens.text-primary; }
+    if root.data.kind == "arrange" : Arrange { data: root.data; }
+}
+
+export component RowView inherits Rectangle {
+    in property <PageRow> data;
+    property <bool> clicks: root.data.kind == "click";
+    min-height: root.data.kind == "heading" || root.data.kind == "note" ? 36px : 66px;
+    vertical-stretch: 0;
+    background: root.clicks && touch.has-hover ? Tokens.surface-2 : Tokens.surface-1;
+    border-radius: Tokens.radius-2;
+    border-width: focus.has-focus ? 2px : 0px;
+    border-color: Tokens.focus-ring;
+
+    focus := FocusScope {
+        enabled: root.clicks && root.data.enabled;
+        key-pressed(e) => {
+            if e.text == " " || e.text == "\n" {
+                Page.clicked(root.data.id);
+                return accept;
+            }
+            reject
+        }
+    }
+    touch := TouchArea {
+        enabled: root.clicks && root.data.enabled;
+        clicked => { Page.clicked(root.data.id); }
+    }
+    if root.clicks : Rectangle {
+        accessible-role: button;
+        accessible-label: root.data.title;
+        accessible-enabled: root.data.enabled;
+        accessible-action-default => { if root.data.enabled { Page.clicked(root.data.id); } }
+    }
+    HorizontalLayout {
+        padding-left: Tokens.space-3;
+        padding-right: Tokens.space-3;
+        padding-top: Tokens.space-1;
+        padding-bottom: Tokens.space-1;
+        spacing: Tokens.space-3;
+        if root.data.icon != "" : Icon { source: root.data.icon-image; }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            Text {
+                text: root.data.title;
+                color: root.data.enabled || root.data.kind == "heading" || root.data.kind == "note" ? Tokens.text-primary : Tokens.text-disabled;
+                font-size: root.data.kind == "heading" ? Tokens.font-2 : Tokens.font-1;
+                wrap: word-wrap;
+            }
+            if root.data.subtitle != "" : Text { text: root.data.subtitle; color: Tokens.text-secondary; wrap: word-wrap; }
+        }
+        Control { data: root.data; }
+    }
+}

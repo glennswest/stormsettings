@@ -104,10 +104,26 @@ fn json(value: &Value<'_>) -> serde_json::Value {
 
 /// Access to stormdesk-settingsd on the session bus.
 #[derive(Debug, Clone, Default)]
-pub struct Desk;
+pub struct Desk {
+    /// The address of a service that a test asks without a bus between.
+    #[cfg(test)]
+    peer: Option<String>,
+}
 
 impl Desk {
+    #[cfg(test)]
+    pub fn peer(address: String) -> Self {
+        Self {
+            peer: Some(address),
+        }
+    }
+
     async fn connect(&self) -> zbus::Result<zbus::Connection> {
+        #[cfg(test)]
+        if let Some(address) = &self.peer {
+            let peer = zbus::connection::Builder::address(address.as_str())?;
+            return peer.p2p().build().await;
+        }
         zbus::Connection::session().await
     }
 

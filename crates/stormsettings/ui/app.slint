@@ -1,49 +1,58 @@
 import { Tokens } from "tokens.slint";
-import { Button, ComboBox } from "widgets.slint";
-import { Field } from "field.slint";
-import { Switch } from "switch.slint";
+import { Button } from "widgets.slint";
+// Slint's licence names this widget; the rest is drawn from the theme.
+import { AboutSlint, Palette } from "std-widgets.slint";
+import { BlockItem, ButtonItem, Icon, Page, PageRow, RowView } from "control.slint";
 
+export { BlockItem, ButtonItem, Page, PageRow }
 export struct NavItem { id: string, title: string, group: string, icon: string, icon-image: image }
-export struct BlockItem { id: string, label: string, x: float, y: float, width: float, height: float, selected: bool }
-export struct PageRow {
-    id: string, icon: string, icon-image: image, title: string, subtitle: string,
-    kind: string, enabled: bool, checked: bool, value: string,
-    decrease: bool, increase: bool, choices: [string], choice: int, secret: bool,
-    placeholder: string, focus-requested: bool, blocks: [BlockItem],
-    area-width: float, area-height: float,
-}
 
 export component SettingsWindow inherits Window {
     title: "Settings";
     default-font-family: Tokens.font-family;
     default-font-size: Tokens.font-1;
-    width: 840px;
-    height: 620px;
+    preferred-width: 840px;
+    preferred-height: 620px;
+    min-width: 560px;
+    min-height: 360px;
     background: Tokens.surface-0;
+    in property <bool> dark;
     in property <[NavItem]> pages;
     in property <[PageRow]> rows;
     in property <string> current-id;
     in property <string> page-title;
     in property <string> status;
+    // info, success, warning or error.
+    in property <string> status-level;
     in property <string> dialog-title;
     in property <string> dialog-text;
     in property <bool> dialog-open;
     in property <bool> dialog-grant;
     in property <[PageRow]> dialog-rows;
-    in property <[PageRow]> dialog-buttons;
+    in property <[ButtonItem]> dialog-buttons;
     in property <bool> can-restart;
+    // Where the rows begin, for the tests of the layout.
+    out property <length> title-end: page-heading.absolute-position.y + page-heading.height;
+    out property <length> rows-start: rows-content.absolute-position.y;
+    out property <length> nav-start: nav-content.absolute-position.y;
     callback open-page(string);
-    callback clicked(string);
-    callback switched(string, bool);
-    callback chosen(string, int);
-    callback number-step(string, bool);
-    callback edited(string, string);
-    callback submitted(string, string);
     callback close-dialog();
     callback allow-page(bool);
     callback restart-page();
-    callback block-pressed(string, string);
-    callback block-moved(string, string, float, float);
+
+    property <ColorScheme> scheme: root.dark ? ColorScheme.dark : ColorScheme.light;
+    init => {
+        Tokens.dark = root.dark;
+        Palette.color-scheme = root.scheme;
+    }
+    changed dark => {
+        Tokens.dark = root.dark;
+        Palette.color-scheme = root.scheme;
+    }
+
+    function dismiss() {
+        if root.dialog-grant { root.allow-page(false); } else { root.close-dialog(); }
+    }
 
     HorizontalLayout {
         spacing: 0px;
@@ -55,24 +64,56 @@ export component SettingsWindow inherits Window {
             VerticalLayout {
                 padding: Tokens.space-3;
                 spacing: Tokens.space-2;
-                Text { text: "Settings"; color: Tokens.text-primary; font-size: Tokens.font-3; }
+                Text { text: "Settings"; color: Tokens.text-primary; font-size: Tokens.font-3; vertical-stretch: 0; }
                 Flickable {
                     vertical-stretch: 1;
+                    mouse-drag-pan-enabled: false;
                     content-height: nav-content.preferred-height;
                     nav-content := VerticalLayout {
+                        // Without these it is in the middle of the room there is.
+                        x: 0px;
+                        y: 0px;
                         width: parent.width;
+                        height: self.preferred-height;
                         spacing: Tokens.space-1;
                         for page in root.pages : Rectangle {
                             height: page.id == "" ? 30px : 44px;
                             border-radius: Tokens.radius-2;
-                            background: page.id == root.current-id ? Tokens.surface-3 : Tokens.surface-1;
+                            background: page.id != "" && page.id == root.current-id ? Tokens.surface-3 : nav-touch.has-hover ? Tokens.surface-2 : Tokens.surface-1;
+                            border-width: nav-focus.has-focus ? 2px : 0px;
+                            border-color: Tokens.focus-ring;
+                            nav-focus := FocusScope {
+                                enabled: page.id != "";
+                                key-pressed(e) => {
+                                    if e.text == " " || e.text == "\n" {
+                                        root.open-page(page.id);
+                                        return accept;
+                                    }
+                                    reject
+                                }
+                            }
+                            nav-touch := TouchArea {
+                                enabled: page.id != "";
+                                clicked => { root.open-page(page.id); }
+                            }
+                            if page.id != "" : Rectangle {
+                                accessible-role: tab;
+                                accessible-label: page.title;
+                                accessible-action-default => { root.open-page(page.id); }
+                            }
                             HorizontalLayout {
                                 padding-left: Tokens.space-2;
                                 padding-right: Tokens.space-2;
-                                if page.icon != "" : Image { source: page.icon-image; width: 24px; height: 24px; image-fit: contain; }
-                                Text { text: page.title; color: page.id == "" ? Tokens.text-secondary : Tokens.text-primary; vertical-alignment: center; }
+                                spacing: Tokens.space-2;
+                                if page.icon != "" : Icon { source: page.icon-image; }
+                                Text {
+                                    text: page.title;
+                                    color: page.id == "" ? Tokens.text-secondary : Tokens.text-primary;
+                                    vertical-alignment: center;
+                                    overflow: elide;
+                                    horizontal-stretch: 1;
+                                }
                             }
-                            if page.id != "" : TouchArea { clicked => { root.open-page(page.id); } }
                         }
                     }
                 }
@@ -84,71 +125,40 @@ export component SettingsWindow inherits Window {
             VerticalLayout {
                 padding: Tokens.space-4;
                 spacing: Tokens.space-3;
-                Text { text: root.page-title; font-size: Tokens.font-3; color: Tokens.text-primary; }
-                if root.status != "" : Text { text: root.status; color: Tokens.text-primary; wrap: word-wrap; }
-                if root.can-restart : Button { text: "Start again"; clicked => { root.restart-page(); } }
-                Flickable {
+                page-heading := Text { text: root.page-title; font-size: Tokens.font-3; color: Tokens.text-primary; vertical-stretch: 0; }
+                if root.status != "" : Text {
+                    text: root.status;
+                    color: root.status-level == "error" ? Tokens.error
+                        : root.status-level == "warning" ? Tokens.warning
+                        : root.status-level == "success" ? Tokens.success
+                        : Tokens.text-primary;
+                    wrap: word-wrap;
+                    vertical-stretch: 0;
+                }
+                if root.can-restart : HorizontalLayout {
+                    alignment: start;
+                    vertical-stretch: 0;
+                    Button { text: "Start again"; clicked => { root.restart-page(); } }
+                }
+                page-area := Flickable {
                     vertical-stretch: 1;
+                    // The mouse has the wheel, and moves blocks; a finger pans.
+                    mouse-drag-pan-enabled: false;
+                    interactive: !Page.arranging;
                     content-height: rows-content.preferred-height;
                     rows-content := VerticalLayout {
+                        x: 0px;
+                        y: 0px;
                         width: parent.width;
+                        height: self.preferred-height;
                         spacing: Tokens.space-2;
-                        for row in root.rows : Rectangle {
-                            height: row.kind == "heading" ? 36px : row.kind == "note" ? 52px : row.kind == "arrange" ? row.area-height * 1px + 8px : 66px;
-                            background: Tokens.surface-1;
-                            border-radius: Tokens.radius-2;
-                            HorizontalLayout {
-                                padding-left: Tokens.space-3;
-                                padding-right: Tokens.space-3;
-                                spacing: Tokens.space-3;
-                                if row.icon != "" : Image { source: row.icon-image; width: 24px; height: 24px; image-fit: contain; }
-                                VerticalLayout {
-                                    vertical-stretch: 1;
-                                    alignment: center;
-                                    Text { text: row.title; color: Tokens.text-primary; font-size: row.kind == "heading" ? Tokens.font-2 : Tokens.font-1; }
-                                    if row.subtitle != "" : Text { text: row.subtitle; color: Tokens.text-secondary; wrap: word-wrap; }
-                                }
-                                if row.kind == "switch" : Switch { on: row.checked; enabled: row.enabled; toggled(on) => { root.switched(row.id, on); } }
-                                if row.kind == "choice" : ComboBox { model: row.choices; current-index: row.choice; enabled: row.enabled; selected(i) => { root.chosen(row.id, i); } }
-                                if row.kind == "number" : HorizontalLayout {
-                                    spacing: Tokens.space-2;
-                                    Button { text: "−"; enabled: row.enabled && row.decrease; clicked => { root.number-step(row.id, false); } }
-                                    Text { text: row.value; color: Tokens.text-primary; vertical-alignment: center; }
-                                    Button { text: "+"; enabled: row.enabled && row.increase; clicked => { root.number-step(row.id, true); } }
-                                }
-                                if row.kind == "text" : Field {
-                                    text: row.value; secret: row.secret; enabled: row.enabled; placeholder: row.placeholder; focus-requested: row.focus-requested;
-                                    edited(value) => { root.edited(row.id, value); }
-                                    accepted => { root.submitted(row.id, self.text); }
-                                }
-                                if row.kind == "button" : Button { text: row.value; enabled: row.enabled; clicked => { root.clicked(row.id); } }
-                                if row.kind == "progress" : Text { text: row.value; color: Tokens.text-primary; vertical-alignment: center; }
-                                if row.kind == "arrange" : Rectangle {
-                                    width: row.area-width * 1px; height: row.area-height * 1px; background: Tokens.surface-2;
-                                    for block in row.blocks : Rectangle {
-                                        property <length> dx;
-                                        property <length> dy;
-                                        x: block.x * 1px + self.dx; y: block.y * 1px + self.dy;
-                                        width: block.width * 1px; height: block.height * 1px;
-                                        background: block.selected ? Tokens.surface-3 : Tokens.surface-1;
-                                        border-color: Tokens.surface-3; border-width: 1px;
-                                        Text { text: block.label; color: Tokens.text-primary; horizontal-alignment: center; vertical-alignment: center; }
-                                        TouchArea {
-                                            moved => { if row.enabled && self.pressed { parent.dx += self.mouse-x - self.pressed-x; parent.dy += self.mouse-y - self.pressed-y; } }
-                                            pointer-event(e) => {
-                                                if row.enabled && e.kind == PointerEventKind.down { root.block-pressed(row.id, block.id); }
-                                                if row.enabled && e.kind == PointerEventKind.up {
-                                                    root.block-moved(row.id, block.id, (block.x * 1px + parent.dx) / 1px, (block.y * 1px + parent.dy) / 1px);
-                                                    parent.dx = 0; parent.dy = 0;
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                            if row.enabled && row.kind == "click" : TouchArea { clicked => { root.clicked(row.id); } }
-                        }
+                        for row in root.rows : RowView { data: row; }
                     }
+                }
+                if root.current-id == "about" : HorizontalLayout {
+                    alignment: start;
+                    vertical-stretch: 0;
+                    AboutSlint { width: 280px; height: 110px; }
                 }
             }
         }
@@ -156,65 +166,58 @@ export component SettingsWindow inherits Window {
     if root.dialog-open : Rectangle {
         background: Tokens.surface-0;
         opacity: 0.85;
-        TouchArea { clicked => { if root.dialog-grant { root.allow-page(false); } else { root.close-dialog(); } } }
+        TouchArea { clicked => { root.dismiss(); } }
     }
-    if root.dialog-open : Rectangle {
-        background: Tokens.surface-0;
-        x: 80px; y: 100px; width: parent.width - 160px; height: 300px;
-        border-color: Tokens.surface-3; border-width: 1px; border-radius: Tokens.radius-2;
-        VerticalLayout {
-            padding: Tokens.space-4; spacing: Tokens.space-3;
-            Text { text: root.dialog-title; color: Tokens.text-primary; font-size: Tokens.font-2; }
-            Text { text: root.dialog-text; color: Tokens.text-primary; wrap: word-wrap; }
-            Flickable {
-                vertical-stretch: 1;
-                content-height: dialog-content.preferred-height;
-                dialog-content := VerticalLayout {
-                    width: parent.width;
-                    for row in root.dialog-rows : HorizontalLayout {
-                        Text { text: row.title; color: Tokens.text-primary; }
-                        if row.kind == "switch" : Switch { on: row.checked; enabled: row.enabled; toggled(on) => { root.switched(row.id, on); } }
-                        if row.kind == "choice" : ComboBox { model: row.choices; current-index: row.choice; enabled: row.enabled; selected(i) => { root.chosen(row.id, i); } }
-                        if row.kind == "number" : HorizontalLayout {
-                            Button { text: "−"; enabled: row.enabled && row.decrease; clicked => { root.number-step(row.id, false); } }
-                            Text { text: row.value; color: Tokens.text-primary; vertical-alignment: center; }
-                            Button { text: "+"; enabled: row.enabled && row.increase; clicked => { root.number-step(row.id, true); } }
-                        }
-                        if row.kind == "text" : Field { text: row.value; secret: row.secret; enabled: row.enabled; placeholder: row.placeholder; focus-requested: row.focus-requested; edited(value) => { root.edited(row.id, value); } accepted => { root.submitted(row.id, self.text); } }
-                        if row.kind == "button" : Button { text: row.value; enabled: row.enabled; clicked => { root.clicked(row.id); } }
-                        if row.kind == "click" : Button { text: "Open"; enabled: row.enabled; clicked => { root.clicked(row.id); } }
-                        if row.kind == "progress" : Text { text: row.value; color: Tokens.text-primary; vertical-alignment: center; }
-                        if row.kind == "arrange" : Rectangle {
-                            width: row.area-width * 1px; height: row.area-height * 1px; background: Tokens.surface-2;
-                            for block in row.blocks : Rectangle {
-                                property <length> dx;
-                                property <length> dy;
-                                x: block.x * 1px + self.dx; y: block.y * 1px + self.dy;
-                                width: block.width * 1px; height: block.height * 1px;
-                                background: block.selected ? Tokens.surface-3 : Tokens.surface-1;
-                                border-color: Tokens.surface-3; border-width: 1px;
-                                Text { text: block.label; color: Tokens.text-primary; horizontal-alignment: center; vertical-alignment: center; }
-                                TouchArea {
-                                    moved => { if row.enabled && self.pressed { parent.dx += self.mouse-x - self.pressed-x; parent.dy += self.mouse-y - self.pressed-y; } }
-                                    pointer-event(e) => {
-                                        if row.enabled && e.kind == PointerEventKind.down { root.block-pressed(row.id, block.id); }
-                                        if row.enabled && e.kind == PointerEventKind.up {
-                                            root.block-moved(row.id, block.id, (block.x * 1px + parent.dx) / 1px, (block.y * 1px + parent.dy) / 1px);
-                                            parent.dx = 0; parent.dy = 0;
-                                        }
-                                    }
-                                }
-                            }
-                        }
+    if root.dialog-open : FocusScope {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        width: min(parent.width - 80px, 640px);
+        height: min(parent.height - 40px, 400px);
+        // A field that asks for the keyboard takes it after this.
+        init => { self.focus(); }
+        key-pressed(e) => {
+            if e.text == Key.Escape {
+                root.dismiss();
+                return accept;
+            }
+            reject
+        }
+        Rectangle {
+            background: Tokens.surface-0;
+            border-color: Tokens.surface-3;
+            border-width: 1px;
+            border-radius: Tokens.radius-2;
+            // A click beside a control is not one outside the dialog.
+            TouchArea { }
+            VerticalLayout {
+                padding: Tokens.space-4;
+                spacing: Tokens.space-3;
+                Text { text: root.dialog-title; color: Tokens.text-primary; font-size: Tokens.font-2; vertical-stretch: 0; }
+                Text { text: root.dialog-text; color: Tokens.text-primary; wrap: word-wrap; vertical-stretch: 0; }
+                Flickable {
+                    vertical-stretch: 1;
+                    mouse-drag-pan-enabled: false;
+                    interactive: !Page.arranging;
+                    content-height: dialog-content.preferred-height;
+                    dialog-content := VerticalLayout {
+                        x: 0px;
+                        y: 0px;
+                        width: parent.width;
+                        height: self.preferred-height;
+                        spacing: Tokens.space-2;
+                        for row in root.dialog-rows : RowView { data: row; }
                     }
                 }
-            }
-            HorizontalLayout {
-                spacing: Tokens.space-2;
-                if root.dialog-grant : Button { text: "Cancel"; clicked => { root.allow-page(false); } }
-                if root.dialog-grant : Button { text: "Allow"; primary: true; clicked => { root.allow-page(true); } }
-                if !root.dialog-grant : Button { text: "Close"; clicked => { root.close-dialog(); } }
-                for row in root.dialog-buttons : Button { text: row.value; primary: row.checked; enabled: row.enabled; clicked => { root.clicked(row.id); } }
+                HorizontalLayout {
+                    spacing: Tokens.space-2;
+                    alignment: end;
+                    vertical-stretch: 0;
+                    if root.dialog-grant : Button { text: "Cancel"; clicked => { root.allow-page(false); } }
+                    if root.dialog-grant : Button { text: "Allow"; primary: true; clicked => { root.allow-page(true); } }
+                    // One that has no button of its own can still be closed.
+                    if !root.dialog-grant && root.dialog-buttons.length == 0 : Button { text: "Close"; clicked => { root.close-dialog(); } }
+                    for button in root.dialog-buttons : Button { text: button.label; primary: button.primary; clicked => { Page.clicked(button.id); } }
+                }
             }
         }
     }
