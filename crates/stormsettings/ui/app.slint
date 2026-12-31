@@ -1,0 +1,136 @@
+import { Tokens } from "tokens.slint";
+import { Button, ComboBox, Switch } from "widgets.slint";
+import { Field } from "field.slint";
+
+export struct NavItem { id: string, title: string, group: string, icon: string }
+export struct PageRow {
+    id: string, icon: string, title: string, subtitle: string,
+    kind: string, enabled: bool, checked: bool, value: string,
+    number: int, choices: [string], choice: int, secret: bool,
+}
+
+export component SettingsWindow inherits Window {
+    title: "Settings";
+    default-font-family: Tokens.font-family;
+    default-font-size: Tokens.font-1;
+    min-width: 620px;
+    min-height: 440px;
+    width: 840px;
+    height: 620px;
+    background: Tokens.surface-0;
+    in property <[NavItem]> pages;
+    in property <[PageRow]> rows;
+    in property <string> current-id;
+    in property <string> page-title;
+    in property <string> status;
+    in property <string> dialog-title;
+    in property <string> dialog-text;
+    in property <bool> dialog-open;
+    in property <bool> can-restart;
+    callback open-page(string);
+    callback clicked(string);
+    callback switched(string, bool);
+    callback chosen(string, int);
+    callback number-changed(string, int);
+    callback edited(string, string);
+    callback submitted(string, string);
+    callback close-dialog();
+    callback allow-page(bool);
+    callback restart-page();
+
+    HorizontalLayout {
+        spacing: 0px;
+        Rectangle {
+            width: 220px;
+            background: Tokens.surface-1;
+            border-color: Tokens.outline;
+            border-width: 1px;
+            VerticalLayout {
+                padding: Tokens.space-3;
+                spacing: Tokens.space-2;
+                Text { text: "Settings"; color: Tokens.text-primary; font-size: Tokens.font-3; }
+                ScrollView {
+                    vertical-stretch: 1;
+                    VerticalLayout {
+                        spacing: Tokens.space-1;
+                        for page in root.pages : Rectangle {
+                            height: 44px;
+                            border-radius: Tokens.radius-2;
+                            background: page.id == root.current-id ? Tokens.surface-3 : Tokens.surface-1;
+                            HorizontalLayout {
+                                padding-left: Tokens.space-2;
+                                padding-right: Tokens.space-2;
+                                Text { text: page.title; color: Tokens.text-primary; vertical-alignment: center; }
+                            }
+                            TouchArea { clicked => { root.open-page(page.id); } }
+                        }
+                    }
+                }
+            }
+        }
+        Rectangle {
+            horizontal-stretch: 1;
+            background: Tokens.surface-0;
+            VerticalLayout {
+                padding: Tokens.space-4;
+                spacing: Tokens.space-3;
+                Text { text: root.page-title; font-size: Tokens.font-3; color: Tokens.text-primary; }
+                if root.status != "" : Text { text: root.status; color: Tokens.text-primary; wrap: word-wrap; }
+                if root.can-restart : Button { text: "Start again"; clicked => { root.restart-page(); } }
+                ScrollView {
+                    vertical-stretch: 1;
+                    VerticalLayout {
+                        spacing: Tokens.space-2;
+                        for row in root.rows : Rectangle {
+                            height: row.kind == "heading" ? 36px : row.kind == "note" ? 52px : row.kind == "arrange" ? 120px : 66px;
+                            background: Tokens.surface-1;
+                            border-radius: Tokens.radius-2;
+                            HorizontalLayout {
+                                padding-left: Tokens.space-3;
+                                padding-right: Tokens.space-3;
+                                spacing: Tokens.space-3;
+                                VerticalLayout {
+                                    vertical-stretch: 1;
+                                    alignment: center;
+                                    Text { text: row.title; color: Tokens.text-primary; font-size: row.kind == "heading" ? Tokens.font-2 : Tokens.font-1; }
+                                    if row.subtitle != "" : Text { text: row.subtitle; color: Tokens.text-secondary; wrap: word-wrap; }
+                                }
+                                if row.kind == "switch" : Switch { on: row.checked; enabled: row.enabled; toggled(on) => { root.switched(row.id, on); } }
+                                if row.kind == "choice" : ComboBox { model: row.choices; current-index: row.choice; enabled: row.enabled; selected(i) => { root.chosen(row.id, i); } }
+                                if row.kind == "number" : HorizontalLayout {
+                                    spacing: Tokens.space-2;
+                                    Button { text: "−"; enabled: row.enabled; clicked => { root.number-changed(row.id, row.number - 1); } }
+                                    Text { text: row.value; color: Tokens.text-primary; vertical-alignment: center; }
+                                    Button { text: "+"; enabled: row.enabled; clicked => { root.number-changed(row.id, row.number + 1); } }
+                                }
+                                if row.kind == "text" : Field {
+                                    text: row.value; secret: row.secret; enabled: row.enabled;
+                                    edited(value) => { root.edited(row.id, value); }
+                                    accepted => { root.submitted(row.id, self.text); }
+                                }
+                                if row.kind == "button" : Button { text: row.value; enabled: row.enabled; clicked => { root.clicked(row.id); } }
+                                if row.kind == "progress" : Text { text: row.value; color: Tokens.text-primary; vertical-alignment: center; }
+                            }
+                            if row.kind == "click" : TouchArea { clicked => { root.clicked(row.id); } }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    if root.dialog-open : Rectangle {
+        background: Tokens.surface-0;
+        x: 80px; y: 100px; width: parent.width - 160px; height: 230px;
+        border-color: Tokens.outline; border-width: 1px; border-radius: Tokens.radius-2;
+        VerticalLayout {
+            padding: Tokens.space-4; spacing: Tokens.space-3;
+            Text { text: root.dialog-title; color: Tokens.text-primary; font-size: Tokens.font-2; }
+            Text { text: root.dialog-text; color: Tokens.text-primary; wrap: word-wrap; vertical-stretch: 1; }
+            HorizontalLayout {
+                spacing: Tokens.space-2;
+                Button { text: "Cancel"; clicked => { root.allow-page(false); root.close-dialog(); } }
+                Button { text: "Allow"; primary: true; clicked => { root.allow-page(true); root.close-dialog(); } }
+            }
+        }
+    }
+}
