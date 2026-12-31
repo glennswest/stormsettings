@@ -1,6 +1,7 @@
 import { Tokens } from "tokens.slint";
-import { Button, ComboBox, Switch } from "widgets.slint";
+import { Button, ComboBox } from "widgets.slint";
 import { Field } from "field.slint";
+import { Switch } from "switch.slint";
 
 export struct NavItem { id: string, title: string, group: string, icon: string }
 export struct BlockItem { id: string, label: string, x: float, y: float, width: float, height: float, selected: bool }
@@ -14,8 +15,6 @@ export component SettingsWindow inherits Window {
     title: "Settings";
     default-font-family: Tokens.font-family;
     default-font-size: Tokens.font-1;
-    min-width: 620px;
-    min-height: 440px;
     width: 840px;
     height: 620px;
     background: Tokens.surface-0;
@@ -49,15 +48,17 @@ export component SettingsWindow inherits Window {
         Rectangle {
             width: 220px;
             background: Tokens.surface-1;
-            border-color: Tokens.outline;
+            border-color: Tokens.surface-3;
             border-width: 1px;
             VerticalLayout {
                 padding: Tokens.space-3;
                 spacing: Tokens.space-2;
                 Text { text: "Settings"; color: Tokens.text-primary; font-size: Tokens.font-3; }
-                ScrollView {
+                Flickable {
                     vertical-stretch: 1;
-                    VerticalLayout {
+                    content-height: nav-content.preferred-height;
+                    nav-content := VerticalLayout {
+                        width: parent.width;
                         spacing: Tokens.space-1;
                         for page in root.pages : Rectangle {
                             height: page.id == "" ? 30px : 44px;
@@ -84,9 +85,11 @@ export component SettingsWindow inherits Window {
                 Text { text: root.page-title; font-size: Tokens.font-3; color: Tokens.text-primary; }
                 if root.status != "" : Text { text: root.status; color: Tokens.text-primary; wrap: word-wrap; }
                 if root.can-restart : Button { text: "Start again"; clicked => { root.restart-page(); } }
-                ScrollView {
+                Flickable {
                     vertical-stretch: 1;
-                    VerticalLayout {
+                    content-height: rows-content.preferred-height;
+                    rows-content := VerticalLayout {
+                        width: parent.width;
                         spacing: Tokens.space-2;
                         for row in root.rows : Rectangle {
                             height: row.kind == "heading" ? 36px : row.kind == "note" ? 52px : row.kind == "arrange" ? 120px : 66px;
@@ -126,7 +129,7 @@ export component SettingsWindow inherits Window {
                                         x: block.x * 1px + self.dx; y: block.y * 1px + self.dy;
                                         width: block.width * 1px; height: block.height * 1px;
                                         background: block.selected ? Tokens.surface-3 : Tokens.surface-1;
-                                        border-color: Tokens.outline; border-width: 1px;
+                                        border-color: Tokens.surface-3; border-width: 1px;
                                         Text { text: block.label; color: Tokens.text-primary; horizontal-alignment: center; vertical-alignment: center; }
                                         TouchArea {
                                             moved => { if self.pressed { parent.dx += self.mouse-x - self.pressed-x; parent.dy += self.mouse-y - self.pressed-y; } }
@@ -156,14 +159,16 @@ export component SettingsWindow inherits Window {
     if root.dialog-open : Rectangle {
         background: Tokens.surface-0;
         x: 80px; y: 100px; width: parent.width - 160px; height: 300px;
-        border-color: Tokens.outline; border-width: 1px; border-radius: Tokens.radius-2;
+        border-color: Tokens.surface-3; border-width: 1px; border-radius: Tokens.radius-2;
         VerticalLayout {
             padding: Tokens.space-4; spacing: Tokens.space-3;
             Text { text: root.dialog-title; color: Tokens.text-primary; font-size: Tokens.font-2; }
             Text { text: root.dialog-text; color: Tokens.text-primary; wrap: word-wrap; }
-            ScrollView {
+            Flickable {
                 vertical-stretch: 1;
-                VerticalLayout {
+                content-height: dialog-content.preferred-height;
+                dialog-content := VerticalLayout {
+                    width: parent.width;
                     for row in root.dialog-rows : HorizontalLayout {
                         Text { text: row.title; color: Tokens.text-primary; }
                         if row.kind == "switch" : Switch { on: row.checked; enabled: row.enabled; toggled(on) => { root.switched(row.id, on); } }

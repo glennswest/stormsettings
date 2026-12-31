@@ -10,7 +10,6 @@ rust-version.workspace = true
 
 [dependencies]
 stormsettings-api.workspace = true
-stormdesk-model.workspace = true
 stormdesk-platform.workspace = true
 stormdesk-proto.workspace = true
 stormdesk-theme.workspace = true
@@ -19,7 +18,6 @@ serde.workspace = true
 serde_json.workspace = true
 toml.workspace = true
 tracing = "0.1"
-tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 tokio = { version = "1", features = ["rt", "time", "sync"] }
 zbus = { version = "5", default-features = false, features = ["tokio", "blocking-api"] }
 # As in stormdesk: the software renderer, on stormdesk-platform (no backend of Slint's).

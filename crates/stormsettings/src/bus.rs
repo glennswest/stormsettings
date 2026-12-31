@@ -102,20 +102,13 @@ fn json(value: &Value<'_>) -> serde_json::Value {
     }
 }
 
-/// How to reach stormdesk-settingsd: the session bus, or a test's connection.
+/// Access to stormdesk-settingsd on the session bus.
 #[derive(Debug, Clone, Default)]
-pub enum Desk {
-    #[default]
-    SessionBus,
-    At(zbus::Connection),
-}
+pub struct Desk;
 
 impl Desk {
     async fn connect(&self) -> zbus::Result<zbus::Connection> {
-        match self {
-            Self::SessionBus => zbus::Connection::session().await,
-            Self::At(connection) => Ok(connection.clone()),
-        }
+        zbus::Connection::session().await
     }
 
     /// Give `changed` the values of `keys` now and at every change, until it returns false.
@@ -190,7 +183,9 @@ mod tests {
 
     fn pair() -> (zbus::blocking::Connection, zbus::blocking::Connection) {
         let (a, b) = std::os::unix::net::UnixStream::pair().unwrap();
-        let (a, b) = [a, b].map(|s| s.set_nonblocking(true).map(|()| s).unwrap()).into();
+        let (a, b) = [a, b]
+            .map(|s| s.set_nonblocking(true).map(|()| s).unwrap())
+            .into();
         // Kept for as long as the test's process: the connections run on it.
         let runtime: &'static tokio::runtime::Runtime = Box::leak(Box::new(
             tokio::runtime::Builder::new_current_thread()

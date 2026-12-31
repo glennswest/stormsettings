@@ -14,7 +14,6 @@ rust-version = "1.98"
 stormsettings-api = { path = "crates/stormsettings-api", version = "0.1.0" }
 # stormdesk's platform (Slint on the Rust Wayland client), theme and icon lookup. All at one commit,
 # with the patches below.
-stormdesk-model = { git = "https://github.com/glennswest/stormdesk", rev = "de17c684f0dc8795f1519d2c74fa81eeaf86e411" }
 stormdesk-platform = { git = "https://github.com/glennswest/stormdesk", rev = "de17c684f0dc8795f1519d2c74fa81eeaf86e411" }
 stormdesk-proto = { git = "https://github.com/glennswest/stormdesk", rev = "de17c684f0dc8795f1519d2c74fa81eeaf86e411" }
 stormdesk-theme = { git = "https://github.com/glennswest/stormdesk", rev = "de17c684f0dc8795f1519d2c74fa81eeaf86e411" }

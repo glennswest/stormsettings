@@ -1,0 +1,38 @@
+import { Tokens } from "tokens.slint";
+
+export component Switch inherits Rectangle {
+    in property <bool> on;
+    in property <bool> enabled: true;
+    callback toggled(bool);
+
+    width: 44px;
+    height: 26px;
+    border-radius: 13px;
+    background: !root.enabled ? Tokens.surface-3 : root.on ? Tokens.accent : Tokens.surface-2;
+    border-width: 1px;
+    border-color: focus.has-focus ? Tokens.focus-ring : Tokens.surface-3;
+    accessible-role: checkbox;
+    accessible-checked: root.on;
+    accessible-enabled: root.enabled;
+    accessible-action-default => { if root.enabled { root.toggled(!root.on); } }
+    Rectangle {
+        x: root.on ? 21px : 3px;
+        y: 3px;
+        width: 18px;
+        height: 18px;
+        border-radius: 9px;
+        background: root.enabled ? Tokens.surface-1 : Tokens.surface-2;
+    }
+    focus := FocusScope {
+        enabled: root.enabled;
+        key-pressed(e) => {
+            if e.text == " " || e.text == "\n" { root.toggled(!root.on); return accept; }
+            reject
+        }
+    }
+    TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        clicked => { focus.focus(); root.toggled(!root.on); }
+    }
+}

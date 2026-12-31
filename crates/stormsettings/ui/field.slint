@@ -1,0 +1,32 @@
+import { Tokens } from "tokens.slint";
+
+export component Field inherits Rectangle {
+    in property <bool> secret;
+    in property <bool> enabled: true;
+    in-out property <string> text <=> input.text;
+    callback edited(string);
+    callback accepted();
+
+    width: 220px;
+    height: Tokens.panel-height;
+    border-radius: Tokens.radius-1;
+    background: Tokens.surface-0;
+    border-width: input.has-focus ? 2px : 1px;
+    border-color: input.has-focus ? Tokens.focus-ring : Tokens.surface-3;
+    input := TextInput {
+        x: Tokens.space-3;
+        width: parent.width - 2 * Tokens.space-3;
+        height: 100%;
+        enabled: root.enabled;
+        input-type: root.secret ? InputType.password : InputType.text;
+        single-line: true;
+        color: Tokens.text-primary;
+        selection-background-color: Tokens.accent;
+        selection-foreground-color: Tokens.accent-text;
+        font-size: Tokens.font-1;
+        font-family: Tokens.font-family;
+        vertical-alignment: center;
+        edited => { root.edited(self.text); }
+        accepted => { root.accepted(); }
+    }
+}

@@ -176,7 +176,7 @@ impl Core {
             about,
             store,
             grants,
-            desk: bus::Desk::default(),
+            desk: bus::Desk,
             desk_admin: Admin::load(Path::new("/etc/stormdesk/settings.d")),
             desk_values: BTreeMap::new(),
             followed: BTreeSet::new(),
@@ -350,11 +350,10 @@ impl Core {
         }
         if slot.origin == Origin::User
             && let Some(m) = slot.manifest()
+            && !self.grants.allow(id, &m.capabilities)
         {
-            if !self.grants.allow(id, &m.capabilities) {
-                self.pending = Some(id.into());
-                return;
-            }
+            self.pending = Some(id.into());
+            return;
         }
         let source = slot.source.clone();
         let settings = slot
@@ -474,15 +473,15 @@ impl Core {
                 | Event::Number { id, .. }
                 | Event::Edited { id, .. }
                 | Event::Submitted { id, .. } => {
-                    let shown = p
+                    let mut shown = p
                         .view
                         .sections
                         .iter()
                         .flat_map(|s| &s.rows)
                         .chain(p.view.dialog.iter().flat_map(|d| &d.rows));
-                    shown
-                        .filter(|row| matches!(&row.control, Control::Setting { key } if key == id))
-                        .next()?;
+                    shown.find(
+                        |row| matches!(&row.control, Control::Setting { key } if key == id),
+                    )?;
                     m.settings
                         .iter()
                         .find(|k| &k.id == id)
@@ -663,16 +662,15 @@ impl Core {
                                     .find(|k| k.id == key)
                                     .map(|k| (id.clone(), k.clone()))
                             })
-                    }) {
-                        if let Some(value) = key.parse(&text) {
-                            self.desk_values.insert(key.id.clone(), value);
-                            self.send(
-                                &id,
-                                ToPage::Event(Event::Setting(
-                                    self.setting(SettingsIn::Stormdesk, &key),
-                                )),
-                            );
-                        }
+                    }) && let Some(value) = key.parse(&text)
+                    {
+                        self.desk_values.insert(key.id.clone(), value);
+                        self.send(
+                            &id,
+                            ToPage::Event(Event::Setting(
+                                self.setting(SettingsIn::Stormdesk, &key),
+                            )),
+                        );
                     }
                 }
                 Message::DeskFailed(id, why) => {

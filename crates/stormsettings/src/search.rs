@@ -180,14 +180,23 @@ mod tests {
     #[test]
     fn set_116_a_best_first_and_every_word() {
         let all = [
-            entry("sound", "Sound", &["volume"], &["Play sounds over the network"]),
-            entry("wifi", "Wi-Fi", &["wireless network"], &["Join known networks"]),
+            entry(
+                "sound",
+                "Sound",
+                &["volume"],
+                &["Play sounds over the network"],
+            ),
+            entry(
+                "wifi",
+                "Wi-Fi",
+                &["wireless network"],
+                &["Join known networks"],
+            ),
             entry("net", "Network", &[], &["Host name"]),
             entry("vpn", "Private network", &[], &[]),
         ];
-        let ids = |q: &str| -> Vec<&str> {
-            find(&all, q).iter().map(|h| h.entry.id.as_str()).collect()
-        };
+        let ids =
+            |q: &str| -> Vec<&str> { find(&all, q).iter().map(|h| h.entry.id.as_str()).collect() };
         assert_eq!(ids("network"), ["net", "vpn", "wifi", "sound"]);
         assert_eq!(ids("JOIN known"), ["wifi"]);
         assert_eq!(ids("wifi"), ["wifi"]);

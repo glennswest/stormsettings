@@ -28,11 +28,19 @@ use std::time::{Duration, Instant};
 
 use anyhow::{Context as _, bail};
 use slint::{ComponentHandle as _, Model as _, ModelRc, Timer, TimerMode, VecModel};
-use stormsettings_api::{Control, Event, Kind, Section, Value, View};
+use stormsettings_api::{Control, Event, Kind, Section, Value};
 
 use crate::core::{Core, Snapshot};
 
-fn args() -> anyhow::Result<(bool, Option<PathBuf>, Option<String>, Option<String>)> {
+#[derive(Debug)]
+struct Args {
+    list: bool,
+    pages: Option<PathBuf>,
+    page: Option<String>,
+    argument: Option<String>,
+}
+
+fn args() -> anyhow::Result<Args> {
     let mut list = false;
     let mut pages = None;
     let mut positional = Vec::new();
@@ -56,12 +64,12 @@ fn args() -> anyhow::Result<(bool, Option<PathBuf>, Option<String>, Option<Strin
     if positional.len() > 2 {
         bail!("a page takes at most one argument");
     }
-    Ok((
+    Ok(Args {
         list,
         pages,
-        positional.first().cloned(),
-        positional.get(1).cloned(),
-    ))
+        page: positional.first().cloned(),
+        argument: positional.get(1).cloned(),
+    })
 }
 
 fn rows(core: &Core, snapshot: &Snapshot, drafts: &BTreeMap<String, String>) -> Vec<ui::PageRow> {
@@ -218,7 +226,7 @@ fn paint(
     }
     *previous = Some(snapshot.clone());
     window.set_current_id(snapshot.selected.clone().into());
-    window.set_page_title(snapshot.title.into());
+    window.set_page_title(snapshot.title.clone().into());
     window.set_status(status.unwrap_or_default().into());
     window.set_can_restart(
         snapshot
@@ -303,7 +311,12 @@ fn paint(
 }
 
 fn main() -> anyhow::Result<()> {
-    let (list, extra, page, argument) = args()?;
+    let Args {
+        list,
+        pages: extra,
+        page,
+        argument,
+    } = args()?;
     let mut core = Core::new(core::dirs(extra));
     if list {
         for (id, state) in core.list() {
@@ -332,7 +345,10 @@ fn main() -> anyhow::Result<()> {
             core.borrow_mut().open(&id, None);
         });
     }
-    macro_rules! event { ($name:ident, |$($arg:ident),*| $value:expr) => {{ let core = core.clone(); window.$name(move |$($arg),*| core.borrow_mut().event($value)); }}; }
+    macro_rules! event {
+        ($name:ident, || $value:expr) => {{ let core = core.clone(); window.$name(move || core.borrow_mut().event($value)); }};
+        ($name:ident, |$($arg:ident),+| $value:expr) => {{ let core = core.clone(); window.$name(move |$($arg),+| core.borrow_mut().event($value)); }};
+    }
     event!(on_clicked, |id| Event::Clicked { id: id.into() });
     event!(on_switched, |id, on| Event::Switched { id: id.into(), on });
     event!(on_chosen, |id, index| Event::Chosen {

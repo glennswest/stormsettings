@@ -130,7 +130,10 @@ fn why(e: &wasmtime::Error) -> String {
         return "it took too long to answer".into();
     }
     let limits = [TOO_MUCH_MEMORY, TOO_MANY_ENTRIES];
-    let limit = e.chain().map(ToString::to_string).find(|e| limits.contains(&e.as_str()));
+    let limit = e
+        .chain()
+        .map(ToString::to_string)
+        .find(|e| limits.contains(&e.as_str()));
     limit.unwrap_or_else(|| format!("it failed: {}", e.root_cause()))
 }
 

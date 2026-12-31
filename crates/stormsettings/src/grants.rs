@@ -40,7 +40,10 @@ impl Grants {
     /// Allow the page these, and nothing else.
     pub fn grant(&mut self, page: &str, all: &BTreeSet<Capability>) -> std::io::Result<()> {
         let mut pages = self.pages.clone();
-        pages.insert(page.to_owned(), all.iter().map(ToString::to_string).collect());
+        pages.insert(
+            page.to_owned(),
+            all.iter().map(ToString::to_string).collect(),
+        );
         let text = toml::to_string(&pages).map_err(std::io::Error::other)?;
         write_atomic(&self.file, &text)?;
         self.pages = pages;
@@ -54,7 +57,8 @@ mod tests {
 
     #[test]
     fn set_106_grants_are_saved_and_expansion_asks_again() {
-        let file = std::env::temp_dir().join(format!("stormsettings-grants-{}.toml", std::process::id()));
+        let file =
+            std::env::temp_dir().join(format!("stormsettings-grants-{}.toml", std::process::id()));
         let _ = std::fs::remove_file(&file);
         let wanted = BTreeSet::from([Capability::SystemBus("org.example.Service".into())]);
         let mut grants = Grants::open(file.clone());
