@@ -296,7 +296,9 @@ fn text(what: &'static str, s: &str, most: usize) -> Result<(), ManifestError> {
 fn key(raw: RawKey) -> Result<Key, ManifestError> {
     let bad = |why| ManifestError::Setting(raw.id.clone(), why);
     if raw.id.split('.').count() < 2 || !raw.id.split('.').all(is_name) {
-        return Err(bad("its id is two or more dotted lower-case names, such as wifi.auto-join"));
+        return Err(bad(
+            "its id is two or more dotted lower-case names, such as wifi.auto-join",
+        ));
     }
     if raw.description.trim().is_empty() {
         return Err(bad("it has no description"));
@@ -436,9 +438,19 @@ description = "Seconds between scans"
     #[test]
     fn set_102_a_manifest() {
         let m = Manifest::parse(WIFI).unwrap();
-        assert_eq!((m.id.as_str(), m.group, m.order), ("wifi", Group::Network, 10));
+        assert_eq!(
+            (m.id.as_str(), m.group, m.order),
+            ("wifi", Group::Network, 10)
+        );
         assert_eq!(m.settings.len(), 2);
-        assert_eq!(m.settings[1].kind, Kind::Int { min: 5, max: 60, step: 5 });
+        assert_eq!(
+            m.settings[1].kind,
+            Kind::Int {
+                min: 5,
+                max: 60,
+                step: 5
+            }
+        );
         assert!(m.probe && m.capabilities.is_empty());
     }
 
@@ -453,7 +465,9 @@ description = "Seconds between scans"
         assert!(why(&WIFI.replace("wifi.scan-seconds", "wifi.auto-join")).contains("twice"));
         assert!(why(&WIFI.replace("\"native\"", "\"settings-page\"")).contains("program"));
         assert!(why(&WIFI.replace("\"/sys/", "\"sys/")).contains("not absolute"));
-        assert!(why(&WIFI.replace("probe = true", "capabilities = [\"files:/x\"]")).contains("rights"));
+        assert!(
+            why(&WIFI.replace("probe = true", "capabilities = [\"files:/x\"]")).contains("rights")
+        );
     }
 
     #[test]
@@ -461,7 +475,14 @@ description = "Seconds between scans"
         for good in ["files:/etc/x", "system-bus:org.a.B", "session-bus:org.a.B"] {
             assert_eq!(Capability::parse(good).unwrap().to_string(), good);
         }
-        for bad in ["files:etc", "files:/a/../b", "system-bus:org", "bus:org.a", "clock", "system-bus:.a"] {
+        for bad in [
+            "files:etc",
+            "files:/a/../b",
+            "system-bus:org",
+            "bus:org.a",
+            "clock",
+            "system-bus:.a",
+        ] {
             assert_eq!(Capability::parse(bad), None, "{bad}");
         }
     }
@@ -472,14 +493,19 @@ description = "Seconds between scans"
             kind = \"settings-page\"\ngroup = \"desktop\"\nsettings-in = \"stormdesk\"\n";
         assert!(why(page).contains("org.stormdesk.Settings1"));
         let with = format!("{page}capabilities = [\"session-bus:org.stormdesk.Settings1\"]\n");
-        assert_eq!(Manifest::parse(&with).unwrap().settings_in, SettingsIn::Stormdesk);
+        assert_eq!(
+            Manifest::parse(&with).unwrap().settings_in,
+            SettingsIn::Stormdesk
+        );
     }
 
     #[test]
     fn set_109_required_paths() {
         let dir = std::env::temp_dir().join(format!("requires-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
-        let needs = |p: &str| Requires { paths: vec![dir.join(p)] };
+        let needs = |p: &str| Requires {
+            paths: vec![dir.join(p)],
+        };
         assert!(Requires::default().met());
         assert!(!needs("phy*").met());
         std::fs::create_dir(dir.join("phy0")).unwrap();

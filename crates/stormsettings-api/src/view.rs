@@ -388,19 +388,42 @@ mod tests {
     fn set_118_a_view_is_checked() {
         let one = |row: Row| View::new().section(Section::new("").row(row)).check();
         assert_eq!(one(Row::new("a", "A").switch(true)), Ok(()));
-        assert_eq!(one(Row::new("", "A").switch(true)), Err(ViewError::NoId("A".into())));
+        assert_eq!(
+            one(Row::new("", "A").switch(true)),
+            Err(ViewError::NoId("A".into()))
+        );
         let number = |min, max| {
-            one(Row::new("n", "").control(Control::Number { min, max, step: 1, value: 0 }))
+            one(Row::new("n", "").control(Control::Number {
+                min,
+                max,
+                step: 1,
+                value: 0,
+            }))
         };
         assert_eq!(number(0, 1), Ok(()));
         assert!(number(1, 1).is_err());
-        let block = Block { x: f32::NAN, ..Block::default() };
-        let arrange = Control::Arrange { width: 1.0, height: 1.0, blocks: vec![block] };
+        let block = Block {
+            x: f32::NAN,
+            ..Block::default()
+        };
+        let arrange = Control::Arrange {
+            width: 1.0,
+            height: 1.0,
+            blocks: vec![block],
+        };
         assert!(one(Row::new("r", "").control(arrange)).is_err());
-        let twice = Section::new("").row(Row::new("a", "")).row(Row::new("a", ""));
-        assert_eq!(View::new().section(twice).check(), Err(ViewError::SameId("a".into())));
+        let twice = Section::new("")
+            .row(Row::new("a", ""))
+            .row(Row::new("a", ""));
+        assert_eq!(
+            View::new().section(twice).check(),
+            Err(ViewError::SameId("a".into()))
+        );
         let mut many = Section::new("");
         many.rows = vec![Row::default(); MAX_ROWS + 1];
-        assert_eq!(View::new().section(many).check(), Err(ViewError::TooManyRows));
+        assert_eq!(
+            View::new().section(many).check(),
+            Err(ViewError::TooManyRows)
+        );
     }
 }

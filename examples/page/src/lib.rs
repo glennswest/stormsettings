@@ -137,7 +137,11 @@ impl Page for Example {
         };
         let controls = Section::new("Controls")
             .note("One of every control a page can have.")
-            .row(Row::new("lamp", "Lamp").subtitle("A switch").switch(self.on))
+            .row(
+                Row::new("lamp", "Lamp")
+                    .subtitle("A switch")
+                    .switch(self.on),
+            )
             .row(Row::new("colour", "Colour").control(choice))
             .row(Row::new("number", "Number").control(number))
             .row(Row::new("text", "Text").control(text))
@@ -148,10 +152,10 @@ impl Page for Example {
                     .icon("system-search")
                     .clickable(),
             )
-            .row(
-                Row::new("actions", "Buttons")
-                    .buttons([Button::new("ask", "Ask").primary(), Button::new("fast", "Tick")]),
-            )
+            .row(Row::new("actions", "Buttons").buttons([
+                Button::new("ask", "Ask").primary(),
+                Button::new("fast", "Tick"),
+            ]))
             .row(Row::new("blocks", "Blocks").control(arrange));
         let mut view = View::new()
             .status(Level::Info, self.said.clone())

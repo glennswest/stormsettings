@@ -36,23 +36,50 @@ pub trait Page {
 #[serde(rename_all = "kebab-case")]
 pub enum Event {
     /// The page is shown, by a click or by `stormsettings PAGE ARGUMENT` (SET-110).
-    Opened { argument: Option<String> },
+    Opened {
+        argument: Option<String>,
+    },
     /// Another page is shown.
     Left,
     /// A clickable row, or a button.
-    Clicked { id: String },
-    Switched { id: String, on: bool },
+    Clicked {
+        id: String,
+    },
+    Switched {
+        id: String,
+        on: bool,
+    },
     /// A choice, by its place in the options.
-    Chosen { id: String, index: usize },
-    Number { id: String, value: i64 },
+    Chosen {
+        id: String,
+        index: usize,
+    },
+    Number {
+        id: String,
+        value: i64,
+    },
     /// The text of a field changed.
-    Edited { id: String, text: String },
+    Edited {
+        id: String,
+        text: String,
+    },
     /// Enter was pressed in a field.
-    Submitted { id: String, text: String },
+    Submitted {
+        id: String,
+        text: String,
+    },
     /// A block was pressed.
-    BlockPressed { id: String, block: String },
+    BlockPressed {
+        id: String,
+        block: String,
+    },
     /// A block was moved and let go with its top left there.
-    BlockMoved { id: String, block: String, x: f32, y: f32 },
+    BlockMoved {
+        id: String,
+        block: String,
+        x: f32,
+        y: f32,
+    },
     /// The user wants the dialog gone.
     DialogClosed,
     /// One of the page's settings has this value now.
@@ -84,7 +111,9 @@ pub struct Setting {
 #[serde(rename_all = "kebab-case")]
 pub enum ToPage {
     /// The first message.
-    Start { settings: Vec<Setting> },
+    Start {
+        settings: Vec<Setting>,
+    },
     Event(Event),
 }
 
@@ -95,7 +124,10 @@ pub enum FromPage {
     Available(bool),
     View(View),
     /// Store a setting; [`Event::Setting`] follows where it is stored.
-    Set { key: String, value: Value },
+    Set {
+        key: String,
+        value: Value,
+    },
     /// Show another page.
     Open {
         page: String,
@@ -303,7 +335,10 @@ mod tests {
         };
         assert_eq!(d.message(start), [FromPage::Available(false)]);
         let out = d.message(ToPage::Event(Event::Woken));
-        assert!(matches!(&out[..], [FromPage::Available(true), FromPage::View(_)]));
+        assert!(matches!(
+            &out[..],
+            [FromPage::Available(true), FromPage::View(_)]
+        ));
         // Nothing changed: nothing is sent.
         assert_eq!(d.message(ToPage::Event(Event::Tick)), []);
         let switched = Event::Switched {

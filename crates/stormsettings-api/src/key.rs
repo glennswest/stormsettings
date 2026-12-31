@@ -101,7 +101,14 @@ mod tests {
 
     #[test]
     fn set_112_kinds_take_only_their_values() {
-        let int = key(Kind::Int { min: 1, max: 9, step: 1 }, 5i64);
+        let int = key(
+            Kind::Int {
+                min: 1,
+                max: 9,
+                step: 1,
+            },
+            5i64,
+        );
         assert_eq!(int.parse("9"), Some(Value::Int(9)));
         assert_eq!(int.parse("10"), None);
         assert_eq!(int.parse("x"), None);

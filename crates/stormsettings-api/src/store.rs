@@ -326,13 +326,20 @@ mod tests {
     fn set_113_a_values_of_other_pages_stay() {
         let dirs = Dirs::new("others");
         std::fs::create_dir_all(dirs.0.join("user")).unwrap();
-        std::fs::write(dirs.file(), "gone.page = \"x\"\na.\"odd name\" = [1]\na.b = 77\n").unwrap();
+        std::fs::write(
+            dirs.file(),
+            "gone.page = \"x\"\na.\"odd name\" = [1]\na.b = 77\n",
+        )
+        .unwrap();
         let mut store = dirs.open();
         // Not a value the key can have.
         assert_eq!(store.get(&key("a.b")), 1i64.into());
         store.set(&key("a.c"), &5i64.into()).unwrap();
         let text = std::fs::read_to_string(dirs.file()).unwrap();
-        assert!(text.contains("gone.page = \"x\"") && text.contains("odd name"), "{text}");
+        assert!(
+            text.contains("gone.page = \"x\"") && text.contains("odd name"),
+            "{text}"
+        );
         assert_eq!(dirs.open().get(&key("a.c")), 5i64.into());
     }
 
@@ -365,7 +372,10 @@ mod tests {
     fn set_114_a_locks() {
         let dirs = Dirs::new("locks");
         dirs.open().set(&key("a.b"), &5i64.into()).unwrap();
-        dirs.admin("lock.toml", "locked = [\"a.b\", \"not.installed\"]\na.b = 2\n");
+        dirs.admin(
+            "lock.toml",
+            "locked = [\"a.b\", \"not.installed\"]\na.b = 2\n",
+        );
         let mut store = dirs.open();
         assert!(store.locked("a.b") && !store.locked("a.c"));
         assert_eq!(store.get(&key("a.b")), 2i64.into());
