@@ -662,7 +662,16 @@ mod tests {
                 query = query.match_accessible_label(label);
             }
             let mut all = query.find_all();
-            all.sort_by(|a, b| a.absolute_position().y.total_cmp(&b.absolute_position().y));
+            let place = |e: &ElementHandle| {
+                let (at, size) = (e.absolute_position(), e.size());
+                [at.y, at.x, size.width, size.height]
+            };
+            all.sort_by(|a, b| {
+                let (a, b) = (place(a), place(b));
+                a[0].total_cmp(&b[0]).then(a[1].total_cmp(&b[1]))
+            });
+            // The query finds an element once for each it is in.
+            all.dedup_by(|a, b| place(a) == place(b));
             all
         }
 
