@@ -4,6 +4,8 @@
 
 The manifest declares `id`, `title`, `version`, `api-version = "0.1"`, `kind`, `icon`, `group`, optional `order` and `search` terms. A native page uses `kind = "native"` and `program = "path"`; a component uses `kind = "settings-page"`. See `examples/page/manifest.toml` for typed `[[setting]]` entries. The API validates every field and rejects unknown fields. `Page::render` returns sections and rows; the host sends `Event` values for controls and stores `Control::Setting` rows. A page can request a setting change with `Context::set` and open another page with `Context::open`.
 
+The host draws page controls with the shared Stormdesk theme. Pages supply row data and never create their own windows.
+
 Use `stormsettings-api::serve(Page)` in the native program's `main`. It exchanges one JSON message per line on standard input and output; send diagnostics only to standard error. Native programs are installed under `/usr/share/stormsettings/pages` or `/usr/local/share/stormsettings/pages`. A component exports the `settings-page` world from `wit/page.wit` using `export_page!` and can also be installed under `$XDG_DATA_HOME/stormsettings/pages`. The host limits each component to 64 MiB and a fuel budget per call.
 
 For a component, declare only needed capabilities: `files:/absolute/directory` for read access, `system-bus:org.example.Service` or `session-bus:org.example.Service`. User installed components ask before receiving them, and the host remembers the grant. `requires.paths` contains absolute paths, with `*` in a path component to match multiple names. A missing path hides the page. Use `probe = true` if the page must decide whether its backend is present; `Page::available` is checked after it starts.
