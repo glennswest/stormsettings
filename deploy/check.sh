@@ -12,5 +12,5 @@ cargo test --workspace --locked --no-run
 echo '@@SC-PHASE-PASSED compile'
 echo '@@SC-PHASE test'
 # The tests build the example page themselves, as a program and as a component.
-cargo test --workspace --locked
+cargo test --workspace --locked --no-fail-fast
 echo '@@SC-PHASE-PASSED test'

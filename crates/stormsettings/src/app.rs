@@ -703,13 +703,18 @@ mod tests {
             }
         }
 
-        /// Open the list of the choice at `place` from the top, and press an option of it.
-        fn choose(&self, place: usize, option: u16) {
-            let choice = self
-                .all(AccessibleRole::Combobox, "")
+        /// The control of the row with this title.
+        fn beside(&self, title: &str, role: AccessibleRole, label: &str) -> ElementHandle {
+            let row = middle(&self.one(AccessibleRole::Text, title));
+            self.all(role, label)
                 .into_iter()
-                .nth(place)
-                .unwrap();
+                .find(|e| (middle(e) - row).abs() <= 2.0)
+                .unwrap_or_else(|| panic!("no {role:?} \"{label}\" beside \"{title}\""))
+        }
+
+        /// Open the list of the choice in the row with this title, and press an option of it.
+        fn choose(&self, title: &str, option: u16) {
+            let choice = self.beside(title, AccessibleRole::Combobox, "");
             let (at, size) = (choice.absolute_position(), choice.size());
             choice.mock_single_click(PointerEventButton::Left);
             mock_elapsed_time(Duration::from_millis(20));
@@ -726,6 +731,17 @@ mod tests {
 
     impl Drop for Screen {
         fn drop(&mut self) {
+            if std::thread::panicking() {
+                // What there was to see, for who reads the failure.
+                eprintln!("status: {}", self.app.window.get_status());
+                eprintln!("values: {}", self.fixture.values());
+                for role in [AccessibleRole::Text, AccessibleRole::Button] {
+                    for e in self.all(role, "") {
+                        let (at, size) = (e.absolute_position(), e.size());
+                        eprintln!("{role:?} {:?} {at:?} {size:?}", e.accessible_label());
+                    }
+                }
+            }
             self.app.close();
         }
     }
@@ -744,7 +760,7 @@ mod tests {
             (lamp.accessible_checked() == Some(true)).then_some(())
         });
 
-        s.choose(0, 2);
+        s.choose("Colour", 2);
         s.until_control(
             "colour",
             |c| matches!(c, Control::Choice { selected, .. } if *selected == Some(2)),
@@ -863,10 +879,10 @@ mod tests {
             let greet = s.one(AccessibleRole::Switch, "Greet by name");
             (greet.accessible_checked() == Some(false)).then_some(())
         });
-        let more = s.all(AccessibleRole::Button, "+");
-        more[1].mock_single_click(PointerEventButton::Left);
+        s.beside("How loud to greet", AccessibleRole::Button, "+")
+            .mock_single_click(PointerEventButton::Left);
         s.until_says("example.volume is 6");
-        s.choose(1, 1);
+        s.choose("Manner of greeting", 1);
         s.until_says("example.manner is formal");
         s.click(AccessibleRole::TextInput, "Name to greet");
         s.write("Ada");

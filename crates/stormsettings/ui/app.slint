@@ -67,6 +67,8 @@ export component SettingsWindow inherits Window {
                 Text { text: "Settings"; color: Tokens.text-primary; font-size: Tokens.font-3; vertical-stretch: 0; }
                 Flickable {
                     vertical-stretch: 1;
+                    // Else it is no higher than what is in it, and the title above gets the room.
+                    max-height: 100000px;
                     mouse-drag-pan-enabled: false;
                     content-height: nav-content.preferred-height;
                     nav-content := VerticalLayout {
@@ -142,6 +144,8 @@ export component SettingsWindow inherits Window {
                 }
                 page-area := Flickable {
                     vertical-stretch: 1;
+                    // Else it is no higher than what is in it, and the title above gets the room.
+                    max-height: 100000px;
                     // The mouse has the wheel, and moves blocks; a finger pans.
                     mouse-drag-pan-enabled: false;
                     interactive: !Page.arranging;
@@ -196,6 +200,8 @@ export component SettingsWindow inherits Window {
                 Text { text: root.dialog-text; color: Tokens.text-primary; wrap: word-wrap; vertical-stretch: 0; }
                 Flickable {
                     vertical-stretch: 1;
+                    // Else it is no higher than what is in it, and the title above gets the room.
+                    max-height: 100000px;
                     mouse-drag-pan-enabled: false;
                     interactive: !Page.arranging;
                     content-height: dialog-content.preferred-height;
