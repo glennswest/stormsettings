@@ -128,7 +128,10 @@ fn rows(
                     r.increase = value < max;
                 }
                 Control::Text {
-                    value, placeholder, password, focus,
+                    value,
+                    placeholder,
+                    password,
+                    focus,
                 } => {
                     r.kind = "text".into();
                     r.value = drafts.get(&row.id).unwrap_or(value).clone().into();
@@ -439,7 +442,14 @@ fn main() -> anyhow::Result<()> {
                 core.event(Event::Tick);
                 last_tick = Instant::now();
             }
-            paint(&window, &core, &drafts.borrow(), &mut previous, &row_model, &mut icons);
+            paint(
+                &window,
+                &core,
+                &drafts.borrow(),
+                &mut previous,
+                &row_model,
+                &mut icons,
+            );
         }
     });
     window.run()?;

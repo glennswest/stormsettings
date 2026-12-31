@@ -4,7 +4,6 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use slint::Image;
-use stormdesk_platform::picture;
 
 #[derive(Debug)]
 pub struct Icons {
@@ -16,7 +15,9 @@ impl Icons {
     pub fn new() -> Self {
         let data_home = std::env::var_os("XDG_DATA_HOME")
             .map(PathBuf::from)
-            .or_else(|| std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".local/share")));
+            .or_else(|| {
+                std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".local/share"))
+            });
         let mut bases = Vec::new();
         if let Some(home) = std::env::var_os("HOME") {
             bases.push(PathBuf::from(home).join(".icons"));
@@ -60,7 +61,8 @@ impl Icons {
         }
         let image = self
             .find(name)
-            .and_then(|path| picture::read(&path, 24))
+            .filter(|path| std::fs::metadata(path).is_ok_and(|meta| meta.len() <= 4 << 20))
+            .and_then(|path| Image::load_from_path(&path).ok())
             .unwrap_or_default();
         self.known.insert(name.into(), image.clone());
         image
