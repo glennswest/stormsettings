@@ -409,7 +409,12 @@ impl Core {
             self.decided(&id);
         }
         self.ask_next();
-        if !self.pages.get(&self.selected).is_some_and(Slot::visible) {
+        let shown = self.pages.get(&self.selected);
+        if shown.is_some_and(|p| !p.visible() && p.undecided()) {
+            // It was replaced, and is shown again once the new one has answered.
+            let id = self.selected.clone();
+            self.open(&id, None);
+        } else if !shown.is_some_and(Slot::visible) {
             self.open(search::ID, None);
         }
         self.reindex();
@@ -1479,6 +1484,13 @@ mod tests {
         core.open("example", argument("hello"));
         assert_eq!(core.selected, search::ID);
         until_says(&mut core, "Opened with hello");
+        assert_eq!(core.selected, "example");
+
+        // It is replaced while it is shown.
+        fixture.install_program("probe = true\norder = 7");
+        core.rescan();
+        assert_eq!(core.selected, search::ID);
+        until_says(&mut core, "Ready");
         assert_eq!(core.selected, "example");
 
         for id in ["gone", "nowhere"] {
