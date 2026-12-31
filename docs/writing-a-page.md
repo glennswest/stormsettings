@@ -8,6 +8,7 @@ The manifest declares `id`, `title`, `version`, `api-version = "0.2"`, `kind`, `
 
 The host draws page controls with the shared Stormdesk theme. Pages supply row data and never create their own windows.
 An icon is a desktop icon theme name or an absolute SVG or PNG path. `Control::Text` supports a placeholder, password entry and initial focus. A choice with no selected option is empty. Arrange controls use their `width` and `height` in pixels. Disabled rows cannot be activated. Dialog rows accept the same controls as ordinary page rows.
+Keep action IDs nonempty and unique across row controls and buttons, including dialog buttons. Arrange blocks need unique, nonempty IDs within their area. Number values must be within their range, choice selections must name an option, progress must be finite and between 0 and 1, and arrange geometry must be finite and positive. The host rejects invalid views and limits a view to 2000 rendered rows and buttons.
 
 Use `stormsettings-api::serve(Page)` in the native program's `main`. It exchanges one JSON message per line on standard input and output; send diagnostics only to standard error. Native programs are installed under `/usr/share/stormsettings/pages` or `/usr/local/share/stormsettings/pages`. A component exports the `settings-page` world from `wit/page.wit` using `export_page!` and can also be installed under `$XDG_DATA_HOME/stormsettings/pages`. The host limits each component to 64 MiB and a fuel budget per call.
 

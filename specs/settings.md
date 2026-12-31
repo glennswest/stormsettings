@@ -32,7 +32,7 @@ differ, this one holds for the Settings app. API version: 0.2.
 | SET-115 | MUST | A manifest with `settings-in = "stormdesk"` has its keys kept by stormdesk-settingsd (`org.stormdesk.Settings1`), with the locks of `/etc/stormdesk/settings.d`. |
 | SET-116 | MUST | Search finds pages by title, search terms, and their keys' descriptions, every word of the query matching, best first; choosing a result opens the page. |
 | SET-117 | MUST | A page's view is sections of rows. A row has an icon, title, subtitle and one control: switch, choice, number, text (also password), buttons, progress, a settings key, or blocks to arrange. A view may have a status line and one dialog. Disabled rows accept no pointer events; an unselected choice is empty, and an arrange area uses the page's dimensions. |
-| SET-118 | MUST | Settings never waits for a page. A view has at most 2000 rows, and a message at most 8 MiB; more is an error of that page. |
+| SET-118 | MUST | Settings never waits for a page. A view has at most 2000 rendered rows and buttons, and a message at most 8 MiB; more is an error of that page. Action ids, including buttons and arrange blocks, are present and unambiguous; numbers, choices, progress and arrange geometry have valid values. |
 | SET-119 | MUST | A view that changes keeps the text and cursor of a field being typed in. |
 | SET-120 | MUST | Sidebar groups are, in order: `desktop`, `devices`, `network`, `system`, `apps`. Search is above them, About Settings last. Within a group, pages are by `order`, then title. |
 | SET-121 | MUST | About Settings shows the version, the API version, the pages installed, those that did not load and why, Slint's attribution and the licences of the software in Settings. |
@@ -72,9 +72,11 @@ Each is a test of the same number in the crates.
 - **SET-116-a** — Given pages with terms and keys, then a query finds them in order, and a click opens one.
 - **SET-117-a** — Given a view with every control, when each is used with the pointer, then the page gets
   its event.
-- **SET-119-a** — Given a field being typed in, when the page sends the view again, then the text stays.
 - **SET-118-a** — Given a page that sends more than 8 MiB or more than 2000 rows, then that page
   stops with a reason while Settings remains responsive.
+- **SET-118-b** — Given a page that sends duplicate or empty action ids, an out-of-range number or
+  choice, non-finite progress, or invalid arrange blocks, then its view is refused with a reason.
+- **SET-119-a** — Given a field being typed in, when the page sends the view again, then the text stays.
 - **SET-120-a** — Given pages in several groups and orders, then the sidebar shows Search first,
   those groups in the stated order with their pages sorted, and About Settings last.
 - **SET-121-a** — Given valid and refused pages, then About Settings names them, the app and API
