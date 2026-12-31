@@ -21,7 +21,7 @@ use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 use anyhow::{Context as _, bail};
-use slint::{ComponentHandle as _, ModelRc, Timer, TimerMode, VecModel};
+use slint::{ComponentHandle as _, Model as _, ModelRc, Timer, TimerMode, VecModel};
 use stormsettings_api::{Control, Event, Kind, Section, Value, View};
 
 use crate::core::{Core, Snapshot};
@@ -56,7 +56,7 @@ fn rows(core: &Core, snapshot: &Snapshot, drafts: &BTreeMap<String, String>) -> 
                 Control::None => r.kind = "note".into(),
                 Control::Switch { on } => { r.kind = "switch".into(); r.checked = *on; },
                 Control::Choice { options, selected } => { r.kind = "choice".into(); r.choices = ModelRc::new(VecModel::from(options.iter().cloned().map(Into::into).collect::<Vec<_>>())); r.choice = selected.and_then(|n| i32::try_from(n).ok()).unwrap_or(0); },
-                Control::Number { value, min, max, step } => { r.kind = "number".into(); r.value = value.to_string().into(); r.number = i32::try_from(*value).unwrap_or_default(); r.min = i32::try_from(*min).unwrap_or(i32::MIN); r.max = i32::try_from(*max).unwrap_or(i32::MAX); r.step = i32::try_from(*step).unwrap_or(1); },
+                Control::Number { value, min, max, .. } => { r.kind = "number".into(); r.value = value.to_string().into(); r.decrease = value > min; r.increase = value < max; },
                 Control::Text { value, password, .. } => { r.kind = "text".into(); r.value = drafts.get(&row.id).unwrap_or(value).clone().into(); r.secret = *password; },
                 Control::Buttons(buttons) => { if let Some(button) = buttons.first() { r.kind = "button".into(); r.value = button.label.clone().into(); r.id = button.id.clone().into(); } },
                 Control::Progress { done } => { r.kind = "progress".into(); r.value = done.map(|n| format!("{}%", (n * 100.).round())).unwrap_or_else(|| "Working…".into()).into(); },
@@ -65,7 +65,7 @@ fn rows(core: &Core, snapshot: &Snapshot, drafts: &BTreeMap<String, String>) -> 
                         r.id = key.clone().into(); r.title = description.into(); r.enabled &= !setting.locked;
                         match (kind, setting.value) {
                             (Kind::Bool, Value::Bool(on)) => { r.kind = "switch".into(); r.checked = on; },
-                            (Kind::Int { min, max, step }, Value::Int(value)) => { r.kind = "number".into(); r.value = value.to_string().into(); r.number = i32::try_from(value).unwrap_or_default(); r.min = i32::try_from(min).unwrap_or(i32::MIN); r.max = i32::try_from(max).unwrap_or(i32::MAX); r.step = i32::try_from(step).unwrap_or(1); },
+                            (Kind::Int { min, max, .. }, Value::Int(value)) => { r.kind = "number".into(); r.value = value.to_string().into(); r.decrease = value > min; r.increase = value < max; },
                             (Kind::Choice(options), Value::Str(value)) => { r.kind = "choice".into(); r.choice = options.iter().position(|x| x == &value).and_then(|n| i32::try_from(n).ok()).unwrap_or(0); r.choices = ModelRc::new(VecModel::from(options.into_iter().map(Into::into).collect::<Vec<_>>())); },
                             (Kind::Str, Value::Str(value)) => { r.kind = "text".into(); r.value = drafts.get(key).unwrap_or(&value).clone().into(); },
                             _ => {},
@@ -104,7 +104,14 @@ fn paint(window: &ui::SettingsWindow, core: &Core, drafts: &BTreeMap<String, Str
         pages.push(ui::NavItem { id: nav.id.clone().into(), title: nav.title.clone().into(), group: nav.group.clone().into(), icon: nav.icon.clone().into() });
     }
     window.set_pages(ModelRc::new(VecModel::from(pages)));
-    row_model.set_vec(rows(core, &snapshot, drafts));
+    let next_rows = rows(core, &snapshot, drafts);
+    while row_model.row_count() > next_rows.len() { row_model.remove(row_model.row_count() - 1); }
+    for (index, row) in next_rows.into_iter().enumerate() {
+        if index < row_model.row_count() {
+            if row_model.row_data(index).as_ref() != Some(&row) { row_model.set_row_data(index, row); }
+        }
+        else { row_model.push(row); }
+    }
     if let Some((title, capabilities)) = &snapshot.pending {
         window.set_dialog_grant(true);
         window.set_dialog_rows(ModelRc::new(VecModel::from(Vec::<ui::PageRow>::new())));
@@ -152,7 +159,7 @@ fn main() -> anyhow::Result<()> {
     event!(on_clicked, |id| Event::Clicked { id: id.into() });
     event!(on_switched, |id, on| Event::Switched { id: id.into(), on });
     event!(on_chosen, |id, index| Event::Chosen { id: id.into(), index: usize::try_from(index).unwrap_or(0) });
-    event!(on_number_changed, |id, value| Event::Number { id: id.into(), value: i64::from(value) });
+    { let core = core.clone(); window.on_number_step(move |id, increase| core.borrow_mut().step_number(&id, increase)); }
     { let core = core.clone(); let drafts = drafts.clone(); window.on_edited(move |id, text| { drafts.borrow_mut().insert(id.to_string(), text.to_string()); core.borrow_mut().event(Event::Edited { id: id.into(), text: text.into() }); }); }
     { let core = core.clone(); let drafts = drafts.clone(); window.on_submitted(move |id, text| { drafts.borrow_mut().remove(id.as_str()); core.borrow_mut().event(Event::Submitted { id: id.into(), text: text.into() }); }); }
     event!(on_close_dialog, || Event::DialogClosed);

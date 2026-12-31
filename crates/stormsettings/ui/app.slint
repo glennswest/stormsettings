@@ -7,7 +7,7 @@ export struct BlockItem { id: string, label: string, x: float, y: float, width: 
 export struct PageRow {
     id: string, icon: string, title: string, subtitle: string,
     kind: string, enabled: bool, checked: bool, value: string,
-    number: int, min: int, max: int, step: int, choices: [string], choice: int, secret: bool, blocks: [BlockItem],
+    decrease: bool, increase: bool, choices: [string], choice: int, secret: bool, blocks: [BlockItem],
 }
 
 export component SettingsWindow inherits Window {
@@ -35,7 +35,7 @@ export component SettingsWindow inherits Window {
     callback clicked(string);
     callback switched(string, bool);
     callback chosen(string, int);
-    callback number-changed(string, int);
+    callback number-step(string, bool);
     callback edited(string, string);
     callback submitted(string, string);
     callback close-dialog();
@@ -107,9 +107,9 @@ export component SettingsWindow inherits Window {
                                 if row.kind == "choice" : ComboBox { model: row.choices; current-index: row.choice; enabled: row.enabled; selected(i) => { root.chosen(row.id, i); } }
                                 if row.kind == "number" : HorizontalLayout {
                                     spacing: Tokens.space-2;
-                                    Button { text: "−"; enabled: row.enabled && row.number > row.min; clicked => { root.number-changed(row.id, max(row.min, row.number - row.step)); } }
+                                    Button { text: "−"; enabled: row.enabled && row.decrease; clicked => { root.number-step(row.id, false); } }
                                     Text { text: row.value; color: Tokens.text-primary; vertical-alignment: center; }
-                                    Button { text: "+"; enabled: row.enabled && row.number < row.max; clicked => { root.number-changed(row.id, min(row.max, row.number + row.step)); } }
+                                    Button { text: "+"; enabled: row.enabled && row.increase; clicked => { root.number-step(row.id, true); } }
                                 }
                                 if row.kind == "text" : Field {
                                     text: row.value; secret: row.secret; enabled: row.enabled;
@@ -150,18 +150,33 @@ export component SettingsWindow inherits Window {
     }
     if root.dialog-open : Rectangle {
         background: Tokens.surface-0;
+        opacity: 0.85;
+        TouchArea { clicked => { if root.dialog-grant { root.allow-page(false); } else { root.close-dialog(); } } }
+    }
+    if root.dialog-open : Rectangle {
+        background: Tokens.surface-0;
         x: 80px; y: 100px; width: parent.width - 160px; height: 300px;
         border-color: Tokens.outline; border-width: 1px; border-radius: Tokens.radius-2;
         VerticalLayout {
             padding: Tokens.space-4; spacing: Tokens.space-3;
             Text { text: root.dialog-title; color: Tokens.text-primary; font-size: Tokens.font-2; }
-            Text { text: root.dialog-text; color: Tokens.text-primary; wrap: word-wrap; vertical-stretch: 1; }
-            for row in root.dialog-rows : HorizontalLayout {
-                Text { text: row.title; color: Tokens.text-primary; }
-                if row.kind == "switch" : Switch { on: row.checked; enabled: row.enabled; toggled(on) => { root.switched(row.id, on); } }
-                if row.kind == "choice" : ComboBox { model: row.choices; current-index: row.choice; enabled: row.enabled; selected(i) => { root.chosen(row.id, i); } }
-                if row.kind == "text" : Field { text: row.value; secret: row.secret; enabled: row.enabled; edited(value) => { root.edited(row.id, value); } accepted => { root.submitted(row.id, self.text); } }
-                if row.kind == "button" : Button { text: row.value; enabled: row.enabled; clicked => { root.clicked(row.id); } }
+            Text { text: root.dialog-text; color: Tokens.text-primary; wrap: word-wrap; }
+            ScrollView {
+                vertical-stretch: 1;
+                VerticalLayout {
+                    for row in root.dialog-rows : HorizontalLayout {
+                        Text { text: row.title; color: Tokens.text-primary; }
+                        if row.kind == "switch" : Switch { on: row.checked; enabled: row.enabled; toggled(on) => { root.switched(row.id, on); } }
+                        if row.kind == "choice" : ComboBox { model: row.choices; current-index: row.choice; enabled: row.enabled; selected(i) => { root.chosen(row.id, i); } }
+                        if row.kind == "number" : HorizontalLayout {
+                            Button { text: "−"; enabled: row.enabled && row.decrease; clicked => { root.number-step(row.id, false); } }
+                            Text { text: row.value; color: Tokens.text-primary; vertical-alignment: center; }
+                            Button { text: "+"; enabled: row.enabled && row.increase; clicked => { root.number-step(row.id, true); } }
+                        }
+                        if row.kind == "text" : Field { text: row.value; secret: row.secret; enabled: row.enabled; edited(value) => { root.edited(row.id, value); } accepted => { root.submitted(row.id, self.text); } }
+                        if row.kind == "button" : Button { text: row.value; enabled: row.enabled; clicked => { root.clicked(row.id); } }
+                    }
+                }
             }
             HorizontalLayout {
                 spacing: Tokens.space-2;

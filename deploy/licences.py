@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Write the linked Rust packages' licence names for About Settings."""
+"""Write resolved Rust packages' licence names for About Settings."""
 import json
 import subprocess
 from pathlib import Path
@@ -13,5 +13,5 @@ for node in metadata["resolve"]["nodes"]:
 lines = ["# Name, version and licence of Rust packages resolved for Settings."]
 for package_id in sorted(linked, key=lambda pid: (packages[pid]["name"], packages[pid]["version"])):
     package = packages[package_id]
-    lines.append("\t".join([package["name"], package["version"], package.get("license") or "See package source"]))
+    lines.append("\t".join([package["name"], package["version"], package.get("license") or package.get("license_file") or "Unknown"]))
 (root / "crates/stormsettings/third-party.txt").write_text("\n".join(lines) + "\n")

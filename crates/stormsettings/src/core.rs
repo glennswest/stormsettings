@@ -3,8 +3,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError, mpsc::{self, Receiver, Sender}};
 
-use stormsettings_api::{Capability, Event, FromPage, Key, Kind, Manifest, PageKind, Setting, SettingsIn, ToPage, Value, View};
-use stormsettings_api::store::{Store, ADMIN_DIR, USER_FILE};
+use stormsettings_api::{Capability, Control, Event, FromPage, Key, Kind, Manifest, PageKind, Setting, SettingsIn, ToPage, Value, View};
+use stormsettings_api::store::{Admin, Store, ADMIN_DIR, USER_FILE};
 
 use crate::{about, bus, discover::{Dirs, Found, Installed, Origin}, grants::{Grants, FILE as GRANTS_FILE}, search, worker::{Listener, Said, Source, Worker}};
 
@@ -51,6 +51,7 @@ pub struct Core {
     store: Store,
     grants: Grants,
     desk: bus::Desk,
+    desk_admin: Admin,
     desk_values: BTreeMap<String, Value>,
     followed: BTreeSet<String>,
     pending: Option<String>,
@@ -84,7 +85,7 @@ impl Core {
         pages.insert(about::ID.into(), Slot { generation: 0, installed: None, source: Source::BuiltIn(Arc::new({ let about = about.clone(); move || Box::new(about::About(about.clone())) })), worker: None, available: true, view: View::new(), stopped: None, origin: Origin::BuiltIn });
         let store = Store::open(Path::new(ADMIN_DIR), config_home().join(USER_FILE));
         let grants = Grants::open(config_home().join(GRANTS_FILE));
-        let mut core = Self { dirs, pages, selected: search::ID.into(), index, about, store, grants, desk: bus::Desk::default(), desk_values: BTreeMap::new(), followed: BTreeSet::new(), pending: None, tx, rx, scan: Vec::new(), next_generation: 0 };
+        let mut core = Self { dirs, pages, selected: search::ID.into(), index, about, store, grants, desk: bus::Desk::default(), desk_admin: Admin::load(Path::new("/etc/stormdesk/settings.d")), desk_values: BTreeMap::new(), followed: BTreeSet::new(), pending: None, tx, rx, scan: Vec::new(), next_generation: 0 };
         core.rescan();
         core.start(search::ID);
         core.open(search::ID, None);
@@ -191,7 +192,7 @@ impl Core {
 
     fn setting(&self, where_in: SettingsIn, key: &Key) -> Setting {
         if where_in == SettingsIn::Stormdesk {
-            Setting { key: key.id.clone(), value: self.desk_values.get(&key.id).cloned().unwrap_or_else(|| key.default.clone()), locked: false }
+            Setting { key: key.id.clone(), value: self.desk_values.get(&key.id).cloned().unwrap_or_else(|| key.default.clone()), locked: self.desk_admin.locks(&key.id) }
         } else {
             Setting { key: key.id.clone(), value: self.store.get(key), locked: self.store.locked(&key.id) }
         }
@@ -231,7 +232,14 @@ impl Core {
 
     pub fn event(&mut self, event: Event) {
         let id = self.selected.clone();
-        if let Some(key) = self.pages.get(&id).and_then(|p| p.manifest()).and_then(|m| match &event { Event::Switched { id, .. } | Event::Chosen { id, .. } | Event::Number { id, .. } | Event::Edited { id, .. } | Event::Submitted { id, .. } => m.settings.iter().find(|k| &k.id == id).map(|k| (m.settings_in, k.clone())), _ => None }) {
+        if let Some(key) = self.pages.get(&id).and_then(|p| p.manifest().map(|m| (p, m))).and_then(|(p, m)| match &event {
+            Event::Switched { id, .. } | Event::Chosen { id, .. } | Event::Number { id, .. } | Event::Edited { id, .. } | Event::Submitted { id, .. } => {
+                let shown = p.view.sections.iter().flat_map(|s| &s.rows).chain(p.view.dialog.iter().flat_map(|d| &d.rows));
+                shown.filter(|row| matches!(&row.control, Control::Setting { key } if key == id)).next()?;
+                m.settings.iter().find(|k| &k.id == id).map(|k| (m.settings_in, k.clone()))
+            }
+            _ => None,
+        }) {
             let value = match &event {
                 Event::Switched { on, .. } => Some(Value::Bool(*on)),
                 Event::Chosen { index, .. } => if let Kind::Choice(all) = &key.1.kind { all.get(*index).cloned().map(Value::Str) } else { None },
@@ -245,6 +253,27 @@ impl Core {
         self.send(&id, ToPage::Event(event));
     }
 
+    pub fn step_number(&mut self, id: &str, increase: bool) {
+        let Some(slot) = self.pages.get(&self.selected) else { return; };
+        let shown = slot.view.sections.iter().flat_map(|s| &s.rows)
+            .chain(slot.view.dialog.iter().flat_map(|d| &d.rows));
+        let Some(row) = shown.into_iter().find(|row| row.id == id || matches!(&row.control, Control::Setting { key } if key == id)) else { return; };
+        if !row.enabled { return; }
+        let bounds = match &row.control {
+            Control::Number { value, min, max, step } => Some((*value, *min, *max, *step)),
+            Control::Setting { key } => self.control(key).and_then(|(setting, kind, _)| {
+                if let (Value::Int(value), Kind::Int { min, max, step }) = (setting.value, kind) {
+                    if setting.locked { None } else { Some((value, min, max, step)) }
+                } else { None }
+            }),
+            _ => None,
+        };
+        let Some((value, min, max, step)) = bounds else { return; };
+        let next = if increase { value.saturating_add(step.max(1)).min(max) }
+            else { value.saturating_sub(step.max(1)).max(min) };
+        if next != value { self.event(Event::Number { id: id.into(), value: next }); }
+    }
+
     fn set(&mut self, id: &str, key_id: &str, value: Value) {
         let key = self.pages.get(id).and_then(Slot::manifest).and_then(|m| m.settings.iter().find(|k| k.id == key_id).map(|k| (m.settings_in, k.clone())));
         let Some((where_in, key)) = key else { return; };
@@ -255,6 +284,10 @@ impl Core {
                 Err(why) => if let Some(slot) = self.pages.get_mut(id) { slot.stopped = Some(why.to_string()); },
             },
             SettingsIn::Stormdesk => {
+                if self.desk_admin.locks(&key.id) {
+                    if let Some(slot) = self.pages.get_mut(id) { slot.stopped = Some(format!("{} is locked by the administrator", key.id)); }
+                    return;
+                }
                 let tx = self.tx.clone();
                 let page = id.to_owned();
                 self.desk.store(key.id.clone(), value.to_string(), move |why| { let _ = tx.send(Message::DeskFailed(page, why)); });
@@ -347,6 +380,9 @@ mod tests {
         assert!(core.pages.contains_key("wifi"));
         assert!(!core.pages.contains_key("other"));
         assert_eq!(core.about.lock().unwrap().refused.len(), 2);
+        core.tx.send(Message::Reply("wifi".into(), 0, Said::Page(FromPage::Available(false)))).unwrap();
+        core.poll();
+        assert!(core.pages.get("wifi").is_some_and(Slot::visible));
         core.open("radio", None);
         assert_eq!(core.selected, search::ID);
         assert!(core.pages.get("radio").is_some_and(|p| !p.visible()));
@@ -380,6 +416,47 @@ mod tests {
         let ids = core.snapshot().nav.into_iter().map(|n| n.id).collect::<Vec<_>>();
         assert_eq!(ids, ["search", "alpha", "zulu", "about"]);
         assert!(core.list().iter().any(|(id, state)| id == "alpha" && state == "available"));
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn set_112_113_114_window_events_store_keys_and_honor_locks() {
+        let root = fixture();
+        page(&root, "wifi", "wifi", "", "wifi.enabled");
+        let mut core = Core::new(Dirs { system: vec![root.clone()], user: None });
+        let admin = root.join("admin");
+        let file = root.join("user/settings.toml");
+        core.store = Store::open(&admin, file.clone());
+        core.open("wifi", None);
+        if let Some(slot) = core.pages.get_mut("wifi") {
+            slot.view = View::new().section(stormsettings_api::Section::new("").row(stormsettings_api::Row::setting("wifi.enabled")));
+        }
+        assert_eq!(core.control("wifi.enabled").map(|c| c.0.value), Some(Value::Bool(true)));
+        core.event(Event::Switched { id: "wifi.enabled".into(), on: false });
+        assert_eq!(core.control("wifi.enabled").map(|c| c.0.value), Some(Value::Bool(false)));
+        assert!(std::fs::read_to_string(&file).unwrap().contains("false"));
+        std::fs::create_dir_all(&admin).unwrap();
+        std::fs::write(admin.join("locks.toml"), "locked = [\"wifi.enabled\"]\n").unwrap();
+        core.store = Store::open(&admin, file);
+        assert!(core.control("wifi.enabled").is_some_and(|c| c.0.locked));
+        core.event(Event::Switched { id: "wifi.enabled".into(), on: true });
+        assert_eq!(core.control("wifi.enabled").map(|c| c.0.value), Some(Value::Bool(true)));
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn set_115_stormdesk_locked_key_is_disabled() {
+        let root = fixture();
+        page(&root, "desk", "desk", "settings-in = \"stormdesk\"", "panel.enabled");
+        let admin = root.join("admin");
+        std::fs::create_dir_all(&admin).unwrap();
+        std::fs::write(admin.join("locks.toml"), "locked = [\"panel.enabled\"]\n").unwrap();
+        let mut core = Core::new(Dirs { system: vec![root.clone()], user: None });
+        core.desk_admin = Admin::load(&admin);
+        core.open("desk", None);
+        assert!(core.control("panel.enabled").is_some_and(|c| c.0.locked));
+        core.set("desk", "panel.enabled", Value::Bool(false));
+        assert!(core.snapshot().view.status.is_some());
         std::fs::remove_dir_all(root).unwrap();
     }
 }

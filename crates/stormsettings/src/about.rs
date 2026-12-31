@@ -22,14 +22,16 @@ pub struct Pages {
 #[derive(Debug)]
 pub struct About(pub Arc<Mutex<Pages>>);
 
-/// Name, version and licence of every crate linked in, one a line (`deploy/licences.py`).
-fn licences() -> String {
+/// Name, version and licence of every resolved crate (`deploy/licences.py`).
+fn licences() -> Vec<(String, String)> {
     include_str!("../third-party.txt")
         .lines()
         .filter(|l| !l.starts_with('#'))
-        .map(|l| l.replacen('\t', " ", 1).replacen('\t', ": ", 1))
-        .collect::<Vec<_>>()
-        .join("\n")
+        .filter_map(|line| {
+            let mut fields = line.split('\t');
+            Some((format!("{} {}", fields.next()?, fields.next()?), fields.next()?.to_owned()))
+        })
+        .collect()
 }
 
 impl Page for About {
@@ -66,6 +68,6 @@ impl Page for About {
                     .fold(section, |s, (dir, why)| s.row(row(dir, why))),
             );
         }
-        view.section(Section::new("Software in Settings").note(licences()))
+        view.section(licences().into_iter().fold(Section::new("Software in Settings"), |section, (name, licence)| section.row(row(&name, &licence))))
     }
 }
