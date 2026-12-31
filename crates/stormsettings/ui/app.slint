@@ -165,8 +165,8 @@ export component SettingsWindow inherits Window {
             }
             HorizontalLayout {
                 spacing: Tokens.space-2;
-                if root.dialog-grant : Button { text: "Cancel"; clicked => { root.allow-page(false); root.close-dialog(); } }
-                if root.dialog-grant : Button { text: "Allow"; primary: true; clicked => { root.allow-page(true); root.close-dialog(); } }
+                if root.dialog-grant : Button { text: "Cancel"; clicked => { root.allow-page(false); } }
+                if root.dialog-grant : Button { text: "Allow"; primary: true; clicked => { root.allow-page(true); } }
                 if !root.dialog-grant : Button { text: "Close"; clicked => { root.close-dialog(); } }
                 for row in root.dialog-buttons : Button { text: row.value; primary: row.checked; enabled: row.enabled; clicked => { root.clicked(row.id); } }
             }

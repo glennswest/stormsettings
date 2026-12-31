@@ -213,7 +213,10 @@ impl Core {
             if let Some(slot) = self.pages.get_mut(&id) { slot.stopped = Some("Permission was not granted".into()); }
         } else if let Some(slot) = self.pages.get(&id) && let Some(m) = slot.manifest() {
             if let Err(why) = self.grants.grant(&id, &m.capabilities) { if let Some(p) = self.pages.get_mut(&id) { p.stopped = Some(why.to_string()); } }
-            else { self.start(&id); }
+            else {
+                self.start(&id);
+                if self.selected == id { self.send(&id, ToPage::Event(Event::Opened { argument: None })); }
+            }
         }
     }
 
