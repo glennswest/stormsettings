@@ -2,6 +2,8 @@
 
 `stormsettings-api` is the versioned contract for pages owned by other projects. Until its 0.1.0 crate release, depend on the repository with `stormsettings-api = { git = "https://github.com/glennswest/stormsettings", branch = "main" }` and pin Cargo's lock file to the revision tested. Implement `Page`. The example in `examples/page` can run as a native program or a `wasm32-wasip2` component. A page directory contains `manifest.toml` and either its native program or `extension.wasm`.
 
+The workspace targets Rust 1.95 or newer. The page API has no dependency on the host's Wasm runtime.
+
 The manifest declares `id`, `title`, `version`, `api-version = "0.1"`, `kind`, `icon`, `group`, optional `order` and `search` terms. A native page uses `kind = "native"` and `program = "path"`; a component uses `kind = "settings-page"`. See `examples/page/manifest.toml` for typed `[[setting]]` entries. The API validates every field and rejects unknown fields. `Page::render` returns sections and rows; the host sends `Event` values for controls and stores `Control::Setting` rows. A page can request a setting change with `Context::set` and open another page with `Context::open`.
 
 The host draws page controls with the shared Stormdesk theme. Pages supply row data and never create their own windows.
