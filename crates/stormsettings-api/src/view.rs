@@ -222,7 +222,8 @@ impl View {
             Control::Buttons(buttons) => buttons.len().max(1),
             _ => 1,
         });
-        if controls.sum::<usize>() + self.dialog.as_ref().map_or(0, |d| d.buttons.len()) > MAX_ROWS {
+        if controls.sum::<usize>() + self.dialog.as_ref().map_or(0, |d| d.buttons.len()) > MAX_ROWS
+        {
             return Err(ViewError::TooManyRows);
         }
         let mut ids = std::collections::HashSet::new();
@@ -269,9 +270,12 @@ impl View {
                 _ => {}
             }
             match &row.control {
-                Control::Number { min, max, step, value }
-                    if min >= max || *step < 1 || value < min || value > max =>
-                {
+                Control::Number {
+                    min,
+                    max,
+                    step,
+                    value,
+                } if min >= max || *step < 1 || value < min || value > max => {
                     return Err(ViewError::Number(row.id.clone()));
                 }
                 Control::Choice { options, selected }
@@ -517,7 +521,9 @@ mod tests {
             Err(ViewError::Choice("control".into()))
         );
         assert_eq!(
-            one(Control::Progress { done: Some(f32::NAN) }),
+            one(Control::Progress {
+                done: Some(f32::NAN)
+            }),
             Err(ViewError::Progress("control".into()))
         );
         assert_eq!(
@@ -547,7 +553,10 @@ mod tests {
             Err(ViewError::NoId("Go".into()))
         );
         assert_eq!(
-            one(Control::Buttons(vec![Button::new("go", "Go"), Button::new("go", "Again")])),
+            one(Control::Buttons(vec![
+                Button::new("go", "Go"),
+                Button::new("go", "Again")
+            ])),
             Err(ViewError::SameId("go".into()))
         );
         assert_eq!(
