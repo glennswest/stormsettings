@@ -1,5 +1,7 @@
 # stormsettings
 
-The Settings app for StormCOS Lite and stormdesk. It is only the host: every settings page (Wi-Fi, Remote Desktop, Displays, Sound, ...) lives in the project that owns that function and plugs in through this app's page API.
+The Settings app for StormCOS Lite and stormdesk. It hosts pages from the projects that own each function. Search and About Settings are its only built-in pages.
 
-Nothing is built yet; the work is in this repo's issues. MIT licence.
+Pages implement the versioned [`stormsettings-api`](crates/stormsettings-api) crate as a native Rust program or a Wasm `settings-page` component. The host discovers installed pages live, hides pages without their backend, searches page titles and keys, and opens deep links with `stormsettings PAGE [ARGUMENT]`.
+
+See [the spec](specs/settings.md) for behavior and [the page guide](docs/writing-a-page.md) for packaging. `stormsettings --list` shows installed pages and rejected manifests; `--pages DIR` adds a development directory. The app needs a stormdesk Wayland session. Run `deploy/check.sh` for formatting, Clippy, and the test suite. MIT licence.

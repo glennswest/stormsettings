@@ -27,6 +27,5 @@ own but Search and About Settings; every other page lives in the project that ow
 
 Version 0.1.0 (pre-release).
 
-- In progress (2026-12-26): #1, the whole of it: spec, page API crate, discovery, native and Wasm
-  pages, settings store with locks, search, deep links, the window. Code first, then one build and
-  one test round.
+- Code complete (2026-12-30): #1, the page API, host, discovery, page execution, settings,
+  search, deep links and window. Batch build and test round follow the pushed code.

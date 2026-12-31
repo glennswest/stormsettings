@@ -3,10 +3,11 @@ import { Button, ComboBox, Switch } from "widgets.slint";
 import { Field } from "field.slint";
 
 export struct NavItem { id: string, title: string, group: string, icon: string }
+export struct BlockItem { id: string, label: string, x: float, y: float, width: float, height: float, selected: bool }
 export struct PageRow {
     id: string, icon: string, title: string, subtitle: string,
     kind: string, enabled: bool, checked: bool, value: string,
-    number: int, choices: [string], choice: int, secret: bool,
+    number: int, min: int, max: int, step: int, choices: [string], choice: int, secret: bool, blocks: [BlockItem],
 }
 
 export component SettingsWindow inherits Window {
@@ -26,6 +27,9 @@ export component SettingsWindow inherits Window {
     in property <string> dialog-title;
     in property <string> dialog-text;
     in property <bool> dialog-open;
+    in property <bool> dialog-grant;
+    in property <[PageRow]> dialog-rows;
+    in property <[PageRow]> dialog-buttons;
     in property <bool> can-restart;
     callback open-page(string);
     callback clicked(string);
@@ -37,6 +41,8 @@ export component SettingsWindow inherits Window {
     callback close-dialog();
     callback allow-page(bool);
     callback restart-page();
+    callback block-pressed(string, string);
+    callback block-moved(string, string, float, float);
 
     HorizontalLayout {
         spacing: 0px;
@@ -54,15 +60,16 @@ export component SettingsWindow inherits Window {
                     VerticalLayout {
                         spacing: Tokens.space-1;
                         for page in root.pages : Rectangle {
-                            height: 44px;
+                            height: page.id == "" ? 30px : 44px;
                             border-radius: Tokens.radius-2;
                             background: page.id == root.current-id ? Tokens.surface-3 : Tokens.surface-1;
                             HorizontalLayout {
                                 padding-left: Tokens.space-2;
                                 padding-right: Tokens.space-2;
-                                Text { text: page.title; color: Tokens.text-primary; vertical-alignment: center; }
+                                if page.icon != "" : Text { text: page.icon; color: Tokens.text-secondary; vertical-alignment: center; }
+                                Text { text: page.title; color: page.id == "" ? Tokens.text-secondary : Tokens.text-primary; vertical-alignment: center; }
                             }
-                            TouchArea { clicked => { root.open-page(page.id); } }
+                            if page.id != "" : TouchArea { clicked => { root.open-page(page.id); } }
                         }
                     }
                 }
@@ -89,6 +96,7 @@ export component SettingsWindow inherits Window {
                                 padding-left: Tokens.space-3;
                                 padding-right: Tokens.space-3;
                                 spacing: Tokens.space-3;
+                                if row.icon != "" : Text { text: row.icon; color: Tokens.text-secondary; vertical-alignment: center; }
                                 VerticalLayout {
                                     vertical-stretch: 1;
                                     alignment: center;
@@ -99,9 +107,9 @@ export component SettingsWindow inherits Window {
                                 if row.kind == "choice" : ComboBox { model: row.choices; current-index: row.choice; enabled: row.enabled; selected(i) => { root.chosen(row.id, i); } }
                                 if row.kind == "number" : HorizontalLayout {
                                     spacing: Tokens.space-2;
-                                    Button { text: "−"; enabled: row.enabled; clicked => { root.number-changed(row.id, row.number - 1); } }
+                                    Button { text: "−"; enabled: row.enabled && row.number > row.min; clicked => { root.number-changed(row.id, max(row.min, row.number - row.step)); } }
                                     Text { text: row.value; color: Tokens.text-primary; vertical-alignment: center; }
-                                    Button { text: "+"; enabled: row.enabled; clicked => { root.number-changed(row.id, row.number + 1); } }
+                                    Button { text: "+"; enabled: row.enabled && row.number < row.max; clicked => { root.number-changed(row.id, min(row.max, row.number + row.step)); } }
                                 }
                                 if row.kind == "text" : Field {
                                     text: row.value; secret: row.secret; enabled: row.enabled;
@@ -110,6 +118,28 @@ export component SettingsWindow inherits Window {
                                 }
                                 if row.kind == "button" : Button { text: row.value; enabled: row.enabled; clicked => { root.clicked(row.id); } }
                                 if row.kind == "progress" : Text { text: row.value; color: Tokens.text-primary; vertical-alignment: center; }
+                                if row.kind == "arrange" : Rectangle {
+                                    width: 320px; height: 112px; background: Tokens.surface-2;
+                                    for block in row.blocks : Rectangle {
+                                        property <length> dx;
+                                        property <length> dy;
+                                        x: block.x * 1px + self.dx; y: block.y * 1px + self.dy;
+                                        width: block.width * 1px; height: block.height * 1px;
+                                        background: block.selected ? Tokens.surface-3 : Tokens.surface-1;
+                                        border-color: Tokens.outline; border-width: 1px;
+                                        Text { text: block.label; color: Tokens.text-primary; horizontal-alignment: center; vertical-alignment: center; }
+                                        TouchArea {
+                                            moved => { if self.pressed { parent.dx += self.mouse-x - self.pressed-x; parent.dy += self.mouse-y - self.pressed-y; } }
+                                            pointer-event(e) => {
+                                                if e.kind == PointerEventKind.down { root.block-pressed(row.id, block.id); }
+                                                if e.kind == PointerEventKind.up {
+                                                    root.block-moved(row.id, block.id, (block.x * 1px + parent.dx) / 1px, (block.y * 1px + parent.dy) / 1px);
+                                                    parent.dx = 0; parent.dy = 0;
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
                             }
                             if row.kind == "click" : TouchArea { clicked => { root.clicked(row.id); } }
                         }
@@ -120,16 +150,25 @@ export component SettingsWindow inherits Window {
     }
     if root.dialog-open : Rectangle {
         background: Tokens.surface-0;
-        x: 80px; y: 100px; width: parent.width - 160px; height: 230px;
+        x: 80px; y: 100px; width: parent.width - 160px; height: 300px;
         border-color: Tokens.outline; border-width: 1px; border-radius: Tokens.radius-2;
         VerticalLayout {
             padding: Tokens.space-4; spacing: Tokens.space-3;
             Text { text: root.dialog-title; color: Tokens.text-primary; font-size: Tokens.font-2; }
             Text { text: root.dialog-text; color: Tokens.text-primary; wrap: word-wrap; vertical-stretch: 1; }
+            for row in root.dialog-rows : HorizontalLayout {
+                Text { text: row.title; color: Tokens.text-primary; }
+                if row.kind == "switch" : Switch { on: row.checked; enabled: row.enabled; toggled(on) => { root.switched(row.id, on); } }
+                if row.kind == "choice" : ComboBox { model: row.choices; current-index: row.choice; enabled: row.enabled; selected(i) => { root.chosen(row.id, i); } }
+                if row.kind == "text" : Field { text: row.value; secret: row.secret; enabled: row.enabled; edited(value) => { root.edited(row.id, value); } accepted => { root.submitted(row.id, self.text); } }
+                if row.kind == "button" : Button { text: row.value; enabled: row.enabled; clicked => { root.clicked(row.id); } }
+            }
             HorizontalLayout {
                 spacing: Tokens.space-2;
-                Button { text: "Cancel"; clicked => { root.allow-page(false); root.close-dialog(); } }
-                Button { text: "Allow"; primary: true; clicked => { root.allow-page(true); root.close-dialog(); } }
+                if root.dialog-grant : Button { text: "Cancel"; clicked => { root.allow-page(false); root.close-dialog(); } }
+                if root.dialog-grant : Button { text: "Allow"; primary: true; clicked => { root.allow-page(true); root.close-dialog(); } }
+                if !root.dialog-grant : Button { text: "Close"; clicked => { root.close-dialog(); } }
+                for row in root.dialog-buttons : Button { text: row.value; primary: row.checked; enabled: row.enabled; clicked => { root.clicked(row.id); } }
             }
         }
     }

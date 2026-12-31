@@ -47,3 +47,23 @@ impl Grants {
         Ok(())
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn set_106_grants_are_saved_and_expansion_asks_again() {
+        let file = std::env::temp_dir().join(format!("stormsettings-grants-{}.toml", std::process::id()));
+        let _ = std::fs::remove_file(&file);
+        let wanted = BTreeSet::from([Capability::SystemBus("org.example.Service".into())]);
+        let mut grants = Grants::open(file.clone());
+        assert!(!grants.allow("example", &wanted));
+        grants.grant("example", &wanted).unwrap();
+        assert!(Grants::open(file.clone()).allow("example", &wanted));
+        let mut more = wanted;
+        more.insert(Capability::SessionBus("org.example.Other".into()));
+        assert!(!Grants::open(file.clone()).allow("example", &more));
+        std::fs::remove_file(file).unwrap();
+    }
+}

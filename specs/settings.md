@@ -72,3 +72,11 @@ Each is a test of the same number in the crates.
 - **SET-117-a** — Given a view with every control, when each is used with the pointer, then the page gets
   its event.
 - **SET-119-a** — Given a field being typed in, when the page sends the view again, then the text stays.
+- **SET-118-a** — Given a page that sends more than 8 MiB or more than 2000 rows, then that page
+  stops with a reason while Settings remains responsive.
+- **SET-120-a** — Given pages in several groups and orders, then the sidebar shows Search first,
+  those groups in the stated order with their pages sorted, and About Settings last.
+- **SET-121-a** — Given valid and refused pages, then About Settings names them, the app and API
+  versions, Slint, and the linked software's licences.
+- **SET-122-a** — Given `--list` and `--pages DIR`, then pages in DIR appear with a state without
+  opening a window.

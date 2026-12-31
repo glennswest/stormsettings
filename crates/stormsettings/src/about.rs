@@ -40,6 +40,7 @@ impl Page for About {
             Section::new("Settings")
                 .row(row("Version", env!("CARGO_PKG_VERSION")))
                 .row(row("Page API", API_VERSION))
+                .row(row("UI toolkit", "Slint — https://slint.dev"))
                 .row(row("Licence", "MIT")),
         );
         let mut loaded = Section::new("Pages");
