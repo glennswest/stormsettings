@@ -4,10 +4,10 @@
 
 The workspace targets Rust 1.95 or newer. The page API has no dependency on the host's Wasm runtime.
 
-The manifest declares `id`, `title`, `version`, `api-version = "0.1"`, `kind`, `icon`, `group`, optional `order` and `search` terms. A native page uses `kind = "native"` and `program = "path"`; a component uses `kind = "settings-page"`. See `examples/page/manifest.toml` for typed `[[setting]]` entries. The API validates every field and rejects unknown fields. `Page::render` returns sections and rows; the host sends `Event` values for controls and stores `Control::Setting` rows. A page can request a setting change with `Context::set` and open another page with `Context::open`.
+The manifest declares `id`, `title`, `version`, `api-version = "0.2"`, `kind`, `icon`, `group`, optional `order` and `search` terms. A native page uses `kind = "native"` and `program = "path"`; a component uses `kind = "settings-page"`. See `examples/page/manifest.toml` for typed `[[setting]]` entries. The API validates every field and rejects unknown fields. `Page::render` returns sections and rows; the host sends `Event` values for controls and stores `Control::Setting` rows. A page can request a setting change with `Context::set` and open another page with `Context::open`. `Page::stop` runs when a healthy native or Wasm page is removed.
 
 The host draws page controls with the shared Stormdesk theme. Pages supply row data and never create their own windows.
-An icon is a desktop icon theme name or an absolute SVG or PNG path. `Control::Text` supports a placeholder, password entry and initial focus. Dialog rows accept the same controls as ordinary page rows.
+An icon is a desktop icon theme name or an absolute SVG or PNG path. `Control::Text` supports a placeholder, password entry and initial focus. A choice with no selected option is empty. Arrange controls use their `width` and `height` in pixels. Disabled rows cannot be activated. Dialog rows accept the same controls as ordinary page rows.
 
 Use `stormsettings-api::serve(Page)` in the native program's `main`. It exchanges one JSON message per line on standard input and output; send diagnostics only to standard error. Native programs are installed under `/usr/share/stormsettings/pages` or `/usr/local/share/stormsettings/pages`. A component exports the `settings-page` world from `wit/page.wit` using `export_page!` and can also be installed under `$XDG_DATA_HOME/stormsettings/pages`. The host limits each component to 64 MiB and a fuel budget per call.
 
