@@ -792,6 +792,7 @@ mod tests {
             std::process::id(),
             NEXT.fetch_add(1, Ordering::Relaxed)
         ));
+        let _ = std::fs::remove_dir_all(&path);
         std::fs::create_dir_all(&path).unwrap();
         path
     }
@@ -800,7 +801,7 @@ mod tests {
         let dir = root.join(folder);
         std::fs::create_dir_all(&dir).unwrap();
         let manifest = format!(
-            "id = \"{id}\"\ntitle = \"{id}\"\nversion = \"1\"\napi-version = \"0.1\"\nkind = \"native\"\nprogram = \"/bin/true\"\ngroup = \"network\"\n{requires}\n[[setting]]\nid = \"{key}\"\ntype = \"bool\"\ndefault = true\ndescription = \"{id} enabled\"\n"
+            "id = \"{id}\"\ntitle = \"{id}\"\nversion = \"1\"\napi-version = \"0.2\"\nkind = \"native\"\nprogram = \"/bin/true\"\ngroup = \"network\"\n{requires}\n[[setting]]\nid = \"{key}\"\ntype = \"bool\"\ndefault = true\ndescription = \"{id} enabled\"\n"
         );
         std::fs::write(dir.join("manifest.toml"), manifest).unwrap();
     }
@@ -869,7 +870,7 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(
             dir.join("manifest.toml"),
-            "id = \"radio\"\ntitle = \"Radio\"\nversion = \"1\"\napi-version = \"0.1\"\nkind = \"settings-page\"\ngroup = \"network\"\ncapabilities = [\"session-bus:org.example.Radio\"]\n",
+            "id = \"radio\"\ntitle = \"Radio\"\nversion = \"1\"\napi-version = \"0.2\"\nkind = \"settings-page\"\ngroup = \"network\"\ncapabilities = [\"session-bus:org.example.Radio\"]\n",
         )
         .unwrap();
         std::fs::write(dir.join("extension.wasm"), b"component").unwrap();

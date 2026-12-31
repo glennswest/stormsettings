@@ -406,7 +406,7 @@ mod tests {
 id = "wifi"
 title = "Wi-Fi"
 version = "0.1.0"
-api-version = "0.1"
+api-version = "0.2"
 kind = "native"
 icon = "network-wireless"
 group = "network"
@@ -458,7 +458,7 @@ description = "Seconds between scans"
     fn set_102_a_what_is_wrong_is_said() {
         assert!(why(&format!("colour = 1\n{WIFI}")).contains("colour"));
         assert!(why(&WIFI.replace("\"wifi\"", "\"Wi Fi\"")).contains("Wi Fi"));
-        assert!(why(&WIFI.replace("\"0.1\"", "\"9.9\"")).contains("9.9"));
+        assert!(why(&WIFI.replace("\"0.2\"", "\"9.9\"")).contains("9.9"));
         assert!(why(&WIFI.replace("default = 30", "default = 99")).contains("wifi.scan-seconds"));
         assert!(why(&WIFI.replace("max = 60", "")).contains("min and max"));
         assert!(why(&WIFI.replace("wifi.auto-join", "auto")).contains("dotted"));
@@ -489,7 +489,7 @@ description = "Seconds between scans"
 
     #[test]
     fn set_115_a_wasm_page_asks_for_stormdesk_keys() {
-        let page = "id = \"p\"\ntitle = \"P\"\nversion = \"1\"\napi-version = \"0.1\"\n\
+        let page = "id = \"p\"\ntitle = \"P\"\nversion = \"1\"\napi-version = \"0.2\"\n\
             kind = \"settings-page\"\ngroup = \"desktop\"\nsettings-in = \"stormdesk\"\n";
         assert!(why(page).contains("org.stormdesk.Settings1"));
         let with = format!("{page}capabilities = [\"session-bus:org.stormdesk.Settings1\"]\n");

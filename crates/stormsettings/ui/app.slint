@@ -10,6 +10,7 @@ export struct PageRow {
     kind: string, enabled: bool, checked: bool, value: string,
     decrease: bool, increase: bool, choices: [string], choice: int, secret: bool,
     placeholder: string, focus-requested: bool, blocks: [BlockItem],
+    area-width: float, area-height: float,
 }
 
 export component SettingsWindow inherits Window {
@@ -93,7 +94,7 @@ export component SettingsWindow inherits Window {
                         width: parent.width;
                         spacing: Tokens.space-2;
                         for row in root.rows : Rectangle {
-                            height: row.kind == "heading" ? 36px : row.kind == "note" ? 52px : row.kind == "arrange" ? 120px : 66px;
+                            height: row.kind == "heading" ? 36px : row.kind == "note" ? 52px : row.kind == "arrange" ? row.area-height * 1px + 8px : 66px;
                             background: Tokens.surface-1;
                             border-radius: Tokens.radius-2;
                             HorizontalLayout {
@@ -123,7 +124,7 @@ export component SettingsWindow inherits Window {
                                 if row.kind == "button" : Button { text: row.value; enabled: row.enabled; clicked => { root.clicked(row.id); } }
                                 if row.kind == "progress" : Text { text: row.value; color: Tokens.text-primary; vertical-alignment: center; }
                                 if row.kind == "arrange" : Rectangle {
-                                    width: 320px; height: 112px; background: Tokens.surface-2;
+                                    width: row.area-width * 1px; height: row.area-height * 1px; background: Tokens.surface-2;
                                     for block in row.blocks : Rectangle {
                                         property <length> dx;
                                         property <length> dy;
@@ -133,10 +134,10 @@ export component SettingsWindow inherits Window {
                                         border-color: Tokens.surface-3; border-width: 1px;
                                         Text { text: block.label; color: Tokens.text-primary; horizontal-alignment: center; vertical-alignment: center; }
                                         TouchArea {
-                                            moved => { if self.pressed { parent.dx += self.mouse-x - self.pressed-x; parent.dy += self.mouse-y - self.pressed-y; } }
+                                            moved => { if row.enabled && self.pressed { parent.dx += self.mouse-x - self.pressed-x; parent.dy += self.mouse-y - self.pressed-y; } }
                                             pointer-event(e) => {
-                                                if e.kind == PointerEventKind.down { root.block-pressed(row.id, block.id); }
-                                                if e.kind == PointerEventKind.up {
+                                                if row.enabled && e.kind == PointerEventKind.down { root.block-pressed(row.id, block.id); }
+                                                if row.enabled && e.kind == PointerEventKind.up {
                                                     root.block-moved(row.id, block.id, (block.x * 1px + parent.dx) / 1px, (block.y * 1px + parent.dy) / 1px);
                                                     parent.dx = 0; parent.dy = 0;
                                                 }
@@ -145,7 +146,7 @@ export component SettingsWindow inherits Window {
                                     }
                                 }
                             }
-                            if row.kind == "click" : TouchArea { clicked => { root.clicked(row.id); } }
+                            if row.enabled && row.kind == "click" : TouchArea { clicked => { root.clicked(row.id); } }
                         }
                     }
                 }
@@ -184,7 +185,7 @@ export component SettingsWindow inherits Window {
                         if row.kind == "click" : Button { text: "Open"; enabled: row.enabled; clicked => { root.clicked(row.id); } }
                         if row.kind == "progress" : Text { text: row.value; color: Tokens.text-primary; vertical-alignment: center; }
                         if row.kind == "arrange" : Rectangle {
-                            width: 320px; height: 112px; background: Tokens.surface-2;
+                            width: row.area-width * 1px; height: row.area-height * 1px; background: Tokens.surface-2;
                             for block in row.blocks : Rectangle {
                                 property <length> dx;
                                 property <length> dy;
@@ -194,10 +195,10 @@ export component SettingsWindow inherits Window {
                                 border-color: Tokens.surface-3; border-width: 1px;
                                 Text { text: block.label; color: Tokens.text-primary; horizontal-alignment: center; vertical-alignment: center; }
                                 TouchArea {
-                                    moved => { if self.pressed { parent.dx += self.mouse-x - self.pressed-x; parent.dy += self.mouse-y - self.pressed-y; } }
+                                    moved => { if row.enabled && self.pressed { parent.dx += self.mouse-x - self.pressed-x; parent.dy += self.mouse-y - self.pressed-y; } }
                                     pointer-event(e) => {
-                                        if e.kind == PointerEventKind.down { root.block-pressed(row.id, block.id); }
-                                        if e.kind == PointerEventKind.up {
+                                        if row.enabled && e.kind == PointerEventKind.down { root.block-pressed(row.id, block.id); }
+                                        if row.enabled && e.kind == PointerEventKind.up {
                                             root.block-moved(row.id, block.id, (block.x * 1px + parent.dx) / 1px, (block.y * 1px + parent.dy) / 1px);
                                             parent.dx = 0; parent.dy = 0;
                                         }

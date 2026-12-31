@@ -192,4 +192,11 @@ impl Component {
             why(&e)
         })
     }
+
+    pub fn stop(&mut self) -> Result<(), String> {
+        self.store
+            .set_fuel(FUEL)
+            .and_then(|()| self.page.call_stop(&mut self.store))
+            .map_err(|e| why(&e))
+    }
 }

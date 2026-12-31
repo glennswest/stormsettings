@@ -283,6 +283,8 @@ impl<P: Page> Driver<P> {
                 self.shown = Some(view.clone());
                 self.cx.out.push(FromPage::View(view));
             }
+        } else {
+            self.shown = None;
         }
         std::mem::take(&mut self.cx.out)
     }
@@ -371,5 +373,46 @@ mod tests {
             serde_json::to_string(&ToPage::Event(Event::Tick)).unwrap(),
             r#"{"event":"tick"}"#
         );
+    }
+
+    #[test]
+    fn returning_page_sends_its_view_again() {
+        struct Blink(bool);
+        impl Page for Blink {
+            fn available(&mut self, _: &mut Context) -> bool {
+                self.0
+            }
+            fn render(&mut self, _: &mut Context) -> View {
+                View::new()
+            }
+            fn handle(&mut self, event: Event, _: &mut Context) {
+                if let Event::Switched { on, .. } = event {
+                    self.0 = on;
+                }
+            }
+        }
+        let mut driver = Driver::new(Blink(true), None);
+        assert!(matches!(
+            driver
+                .message(ToPage::Start { settings: vec![] })
+                .as_slice(),
+            [FromPage::Available(true), FromPage::View(_)]
+        ));
+        assert_eq!(
+            driver.message(ToPage::Event(Event::Switched {
+                id: "x".into(),
+                on: false
+            })),
+            [FromPage::Available(false)]
+        );
+        assert!(matches!(
+            driver
+                .message(ToPage::Event(Event::Switched {
+                    id: "x".into(),
+                    on: true
+                }))
+                .as_slice(),
+            [FromPage::Available(true), FromPage::View(_)]
+        ));
     }
 }

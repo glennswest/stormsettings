@@ -1,4 +1,4 @@
-package stormsettings:page@0.1.0;
+package stormsettings:page@0.2.0;
 
 /// What Settings offers a page. Messages are those of the `stormsettings-api` crate, in JSON.
 interface host {
@@ -20,4 +20,6 @@ world settings-page {
 
     /// Take one `ToPage` message and answer with `FromPage` messages.
     export message: func(message: string) -> list<string>;
+    /// The page is being removed or Settings is closing. Release temporary state.
+    export stop: func();
 }

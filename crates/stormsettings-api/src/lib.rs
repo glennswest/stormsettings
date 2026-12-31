@@ -62,7 +62,7 @@ pub use serde_json;
 
 /// The version of the manifest, the messages and `wit/page.wit`. A manifest names the one its page
 /// was written for.
-pub const API_VERSION: &str = "0.1";
+pub const API_VERSION: &str = "0.2";
 
 /// The most bytes in one message (SET-118).
 pub const MAX_MESSAGE: usize = 8 << 20;

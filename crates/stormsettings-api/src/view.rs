@@ -248,7 +248,11 @@ impl View {
                 } => {
                     let sizes = blocks.iter().flat_map(|b| [b.x, b.y, b.width, b.height]);
                     let good = |v: f32| v.is_finite() && v.abs() <= 4096.0;
-                    if ![*width, *height].into_iter().chain(sizes).all(good) {
+                    if *width <= 0.0
+                        || *height <= 0.0
+                        || blocks.iter().any(|b| b.width <= 0.0 || b.height <= 0.0)
+                        || ![*width, *height].into_iter().chain(sizes).all(good)
+                    {
                         return Err(ViewError::Arrange(row.id.clone()));
                     }
                 }
@@ -412,6 +416,14 @@ mod tests {
             blocks: vec![block],
         };
         assert!(one(Row::new("r", "").control(arrange)).is_err());
+        assert!(
+            one(Row::new("r", "").control(Control::Arrange {
+                width: 0.0,
+                height: 1.0,
+                blocks: vec![],
+            }))
+            .is_err()
+        );
         let twice = Section::new("")
             .row(Row::new("a", ""))
             .row(Row::new("a", ""));

@@ -17,7 +17,7 @@ macro_rules! export_page {
             // `wit/page.wit`; a macro cannot read a file of its own crate. A test compares them.
             $crate::wit_bindgen::generate!({
                 inline: r#"
-package stormsettings:page@0.1.0;
+package stormsettings:page@0.2.0;
 
 /// What Settings offers a page. Messages are those of the `stormsettings-api` crate, in JSON.
 interface host {
@@ -39,6 +39,8 @@ world settings-page {
 
     /// Take one `ToPage` message and answer with `FromPage` messages.
     export message: func(message: string) -> list<string>;
+    /// The page is being removed or Settings is closing. Release temporary state.
+    export stop: func();
 }
 "#,
                 world: "settings-page",
@@ -65,6 +67,9 @@ world settings-page {
                 fn handle(&mut self, event: $crate::Event, cx: &mut $crate::Context) {
                     self.0.handle(event, cx);
                 }
+                fn stop(&mut self) {
+                    self.0.stop();
+                }
             }
 
             ::std::thread_local! {
@@ -89,6 +94,9 @@ world settings-page {
                         .iter()
                         .filter_map(|m| $crate::serde_json::to_string(m).ok())
                         .collect()
+                }
+                fn stop() {
+                    DRIVER.with_borrow_mut(|d| d.stop());
                 }
             }
 

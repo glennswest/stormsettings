@@ -117,7 +117,7 @@ fn rows(
                     r.choices = ModelRc::new(VecModel::from(
                         options.iter().cloned().map(Into::into).collect::<Vec<_>>(),
                     ));
-                    r.choice = selected.and_then(|n| i32::try_from(n).ok()).unwrap_or(0);
+                    r.choice = selected.and_then(|n| i32::try_from(n).ok()).unwrap_or(-1);
                 }
                 Control::Number {
                     value, min, max, ..
@@ -188,8 +188,14 @@ fn rows(
                         }
                     }
                 }
-                Control::Arrange { blocks, .. } => {
+                Control::Arrange {
+                    width,
+                    height,
+                    blocks,
+                } => {
                     r.kind = "arrange".into();
+                    r.area_width = *width;
+                    r.area_height = *height;
                     r.blocks = ModelRc::new(VecModel::from(
                         blocks
                             .iter()

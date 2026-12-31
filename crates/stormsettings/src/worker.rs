@@ -265,18 +265,25 @@ fn component(
     listener: &Listener,
 ) -> Result<(), String> {
     let mut page = wasm::Component::load(path, access)?;
-    while let Ok(input) = rx.recv() {
-        let message = match input {
-            Input::Message(m) => m,
-            Input::Woken => continue,
-            Input::End => break,
-        };
-        let message = serde_json::to_string(&message).map_err(|e| e.to_string())?;
-        for answer in page.message(&message)? {
-            if !tell(answer.as_bytes(), listener)? {
-                return Ok(());
+    let result = (|| {
+        while let Ok(input) = rx.recv() {
+            let message = match input {
+                Input::Message(m) => m,
+                Input::Woken => continue,
+                Input::End => break,
+            };
+            let message = serde_json::to_string(&message).map_err(|e| e.to_string())?;
+            for answer in page.message(&message)? {
+                if !tell(answer.as_bytes(), listener)? {
+                    return Ok(());
+                }
             }
         }
+        Ok(())
+    })();
+    // A trapped component cannot reliably run its cleanup; otherwise honor the Page lifecycle.
+    if result.is_ok() {
+        page.stop()?;
     }
-    Ok(())
+    result
 }

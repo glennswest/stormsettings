@@ -1,7 +1,7 @@
 # Settings and its page API — Spec
 
 Prefix: SET. Issue: #1. Numbers continue those of stormdesk's `specs/settings.md`; where the two
-differ, this one holds for the Settings app. API version: 0.1.
+differ, this one holds for the Settings app. API version: 0.2.
 
 ## Words
 
@@ -18,7 +18,7 @@ differ, this one holds for the Settings app. API version: 0.1.
 | SET-101 | MUST | Every page is a plugin, Search and About Settings included. All implement the one `Page` trait and exchange the same messages; Settings treats none specially but for where it runs. |
 | SET-102 | MUST | A manifest declares id, title, version, `api-version`, kind, icon, sidebar group and order, search terms, typed settings keys, capabilities and requirements. One that does not parse, or has an unknown field, is not loaded; About Settings names it and says why. |
 | SET-103 | MUST | Native pages are programs. The program speaks the messages as JSON lines on standard input and output. When it ends or sends something else, its page says so and offers to start it again; Settings goes on. |
-| SET-104 | MUST | A Wasm page is a component of the world `settings-page` in `wit/page.wit`. Its memory is at most 64 MiB in all and each call has a fuel budget; a page that exceeds either is stopped, says so, and can be started again. |
+| SET-104 | MUST | A Wasm page is a component of the world `settings-page` in `wit/page.wit`. Its memory is at most 64 MiB in all and each call has a fuel budget; a page that exceeds either is stopped, says so, and can be started again. When the host removes a healthy component, it calls the world's `stop` export and the page's `Page::stop`. |
 | SET-105 | MUST | A Wasm page reaches only what its manifest declares and was granted: `files:<directory>` (read only), `system-bus:<name>`, `session-bus:<name>`. Anything else is refused without ending the page. |
 | SET-106 | MUST | Pages are found in `/usr/share/stormsettings/pages` and `/usr/local/share/stormsettings/pages` (both kinds), and in `$XDG_DATA_HOME/stormsettings/pages` (Wasm only). A user's own page with capabilities runs only after the user allowed them on the page; the answer is kept, and asked for again when the page wants more. |
 | SET-107 | MUST | A page installed, changed or removed while Settings runs appears, restarts or goes within 3 s, without a restart. When the page shown is removed, the first page is shown. |
@@ -31,7 +31,7 @@ differ, this one holds for the Settings app. API version: 0.1.
 | SET-114 | MUST | A key in an administrator file's `locked` array cannot be changed by the user or a page, and is shown as locked. If an administrator file cannot be read or parsed, every key is locked, and Settings names the file. |
 | SET-115 | MUST | A manifest with `settings-in = "stormdesk"` has its keys kept by stormdesk-settingsd (`org.stormdesk.Settings1`), with the locks of `/etc/stormdesk/settings.d`. |
 | SET-116 | MUST | Search finds pages by title, search terms, and their keys' descriptions, every word of the query matching, best first; choosing a result opens the page. |
-| SET-117 | MUST | A page's view is sections of rows. A row has an icon, title, subtitle and one control: switch, choice, number, text (also password), buttons, progress, a settings key, or blocks to arrange. A view may have a status line and one dialog. |
+| SET-117 | MUST | A page's view is sections of rows. A row has an icon, title, subtitle and one control: switch, choice, number, text (also password), buttons, progress, a settings key, or blocks to arrange. A view may have a status line and one dialog. Disabled rows accept no pointer events; an unselected choice is empty, and an arrange area uses the page's dimensions. |
 | SET-118 | MUST | Settings never waits for a page. A view has at most 2000 rows, and a message at most 8 MiB; more is an error of that page. |
 | SET-119 | MUST | A view that changes keeps the text and cursor of a field being typed in. |
 | SET-120 | MUST | Sidebar groups are, in order: `desktop`, `devices`, `network`, `system`, `apps`. Search is above them, About Settings last. Within a group, pages are by `order`, then title. |
@@ -50,6 +50,7 @@ Each is a test of the same number in the crates.
   stopped, and Start again brings it back.
 - **SET-104-a** — Given a Wasm page that loops for ever, or takes memory without end, then it is
   stopped with the reason, and Settings answers.
+- **SET-104-b** — Given a healthy Wasm page being removed, then its `Page::stop` runs before its component is dropped.
 - **SET-105-a** — Given a Wasm page with no capabilities, when it reads a file or calls a bus, then it is
   refused and goes on; with `files:` granted it reads below that directory and cannot write.
 - **SET-106-a** — Given a user's page with a capability, then it does not run until allowed; after a

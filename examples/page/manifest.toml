@@ -2,7 +2,7 @@
 id = "example"
 title = "Example"
 version = "0.1.0"
-api-version = "0.1"
+api-version = "0.2"
 kind = "native"
 program = "example-page"
 icon = "preferences-desktop"
