@@ -165,6 +165,12 @@ fn thread(name: &str, work: impl FnOnce() + Send + 'static) -> std::io::Result<(
         .map(|_| ())
 }
 
+fn end_child(child: &Arc<Mutex<Child>>) {
+    let mut child = child.lock().unwrap_or_else(PoisonError::into_inner);
+    let _ = child.kill();
+    let _ = child.wait();
+}
+
 fn program(
     id: &str,
     path: &Path,
@@ -178,10 +184,12 @@ fn program(
         .spawn()?;
     debug!(id, pid = child.id(), "started a page's program");
     let (Some(mut stdin), Some(stdout)) = (child.stdin.take(), child.stdout.take()) else {
+        let _ = child.kill();
+        let _ = child.wait();
         return Err(std::io::Error::other("it has no pipes"));
     };
     let child = Arc::new(Mutex::new(child));
-    thread(id, move || {
+    if let Err(e) = thread(id, move || {
         while let Ok(input) = rx.recv() {
             let message = match input {
                 Input::Message(m) => m,
@@ -197,9 +205,12 @@ fn program(
                 return;
             }
         }
-    })?;
+    }) {
+        end_child(&child);
+        return Err(e);
+    }
     let (reaped, listener) = (child.clone(), listener.clone());
-    thread(id, move || {
+    if let Err(e) = thread(id, move || {
         let why = read(stdout, &listener);
         // It may still run, having closed its output or said something else.
         let mut child = reaped.lock().unwrap_or_else(PoisonError::into_inner);
@@ -222,7 +233,10 @@ fn program(
         let _ = child.wait();
         drop(child);
         listener(Said::Stopped(ended));
-    })?;
+    }) {
+        end_child(&child);
+        return Err(e);
+    }
     Ok(child)
 }
 

@@ -30,7 +30,8 @@ Version 0.1.0 (pre-release).
 - Code complete (2026-12-30): #1, the page API, host, discovery, page execution, settings,
   search, deep links and window. The source audit also fixed permission gated deep links, failed
   writes, icon rendering, field and dialog controls, Wasm cleanup, unavailable page refreshes,
-  arrange sizing, disabled pointer controls and Wasm target portability. Page API 0.2 includes the Wasm stop export.
+  arrange sizing, disabled pointer controls, native program launch cleanup and Wasm target
+  portability. Page API 0.2 includes the Wasm stop export.
   The full source audit also covered view bounds and action IDs, duplicate-page fallback and
   page-initiated navigation drafts. Batch build and test follow the pushed code.
 - #2 awaits the owner's choice of which projects own the Sound, Input, Network, Power and
