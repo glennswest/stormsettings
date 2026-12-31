@@ -29,7 +29,10 @@ fn licences() -> Vec<(String, String)> {
         .filter(|l| !l.starts_with('#'))
         .filter_map(|line| {
             let mut fields = line.split('\t');
-            Some((format!("{} {}", fields.next()?, fields.next()?), fields.next()?.to_owned()))
+            Some((
+                format!("{} {}", fields.next()?, fields.next()?),
+                fields.next()?.to_owned(),
+            ))
         })
         .collect()
 }
@@ -68,6 +71,9 @@ impl Page for About {
                     .fold(section, |s, (dir, why)| s.row(row(dir, why))),
             );
         }
-        view.section(licences().into_iter().fold(Section::new("Software in Settings"), |section, (name, licence)| section.row(row(&name, &licence))))
+        view.section(licences().into_iter().fold(
+            Section::new("Software in Settings"),
+            |section, (name, licence)| section.row(row(&name, &licence)),
+        ))
     }
 }
