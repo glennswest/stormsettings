@@ -8,3 +8,4 @@ One row per stormdesk epic snapshot (stormcentral#2035): this repository's code 
 | [2026-12-27](https://github.com/glennswest/stormdesk/blob/HEAD/docs/reports/stormdesk-size-report-2026-12-27.pdf) | Sunday | 2,940 | 22 | 1.1 | 2,673 | no commits |
 | [2026-12-29](https://github.com/glennswest/stormdesk/blob/HEAD/docs/reports/stormdesk-size-report-2026-12-29.pdf) | Tuesday | 2,940 | 22 | 1.1 | 2,673 | no commits |
 | [2026-12-30](https://github.com/glennswest/stormdesk/blob/HEAD/docs/reports/stormdesk-size-report-2026-12-30.pdf) | Wednesday | 2,940 | 22 | 1.1 | 2,673 | no commits |
+| [2026-12-31](https://github.com/glennswest/stormdesk/blob/HEAD/docs/reports/stormdesk-size-report-2026-12-31.pdf) | Thursday | 4,842 | 32 | 4.0 | 1,211 | 18 commits, +1965 net / 2,358 added lines in 2.9 h (678 net, 813 added per hour); codex gpt-6-sol |
