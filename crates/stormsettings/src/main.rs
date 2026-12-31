@@ -428,6 +428,7 @@ fn main() -> anyhow::Result<()> {
     let mut last_tick = Instant::now();
     let mut last_probe = Instant::now();
     let mut tick_page = String::new();
+    let mut draft_page = core.borrow().snapshot().selected;
     let mut icons = icons::Icons::new();
     timer.start(TimerMode::Repeated, Duration::from_millis(100), move || {
         if let Some(window) = weak.upgrade() {
@@ -438,6 +439,10 @@ fn main() -> anyhow::Result<()> {
                 last_probe = Instant::now();
             }
             let snapshot = core.snapshot();
+            if draft_page != snapshot.selected {
+                draft_page.clone_from(&snapshot.selected);
+                drafts.borrow_mut().clear();
+            }
             if tick_page != snapshot.selected {
                 tick_page.clone_from(&snapshot.selected);
                 last_tick = Instant::now();

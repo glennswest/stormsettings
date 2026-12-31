@@ -216,12 +216,17 @@ impl View {
         self.sections.iter().flat_map(|s| &s.rows).chain(dialog)
     }
 
-    /// Whether Settings can show it.
+    /// Whether Settings can show it safely and route every action unambiguously.
     pub fn check(&self) -> Result<(), ViewError> {
-        if self.rows().count() > MAX_ROWS {
+        let controls = self.rows().map(|row| match &row.control {
+            Control::Buttons(buttons) => buttons.len().max(1),
+            _ => 1,
+        });
+        if controls.sum::<usize>() + self.dialog.as_ref().map_or(0, |d| d.buttons.len()) > MAX_ROWS {
             return Err(ViewError::TooManyRows);
         }
         let mut ids = std::collections::HashSet::new();
+        let mut control_ids = std::collections::HashSet::new();
         for row in self.rows() {
             let acts = row.clickable
                 || !matches!(
@@ -238,8 +243,46 @@ impl View {
                 return Err(ViewError::SameId(row.id.clone()));
             }
             match &row.control {
-                Control::Number { min, max, step, .. } if min >= max || *step < 1 => {
+                Control::Buttons(buttons) => {
+                    for button in buttons {
+                        if button.id.is_empty() {
+                            return Err(ViewError::NoId(button.label.clone()));
+                        }
+                        if !control_ids.insert(button.id.as_str()) {
+                            return Err(ViewError::SameId(button.id.clone()));
+                        }
+                    }
+                }
+                Control::Setting { key } => {
+                    if key.is_empty() {
+                        return Err(ViewError::NoId(row.title.clone()));
+                    }
+                    if !control_ids.insert(key.as_str()) {
+                        return Err(ViewError::SameId(key.clone()));
+                    }
+                }
+                _ if acts => {
+                    if !control_ids.insert(row.id.as_str()) {
+                        return Err(ViewError::SameId(row.id.clone()));
+                    }
+                }
+                _ => {}
+            }
+            match &row.control {
+                Control::Number { min, max, step, value }
+                    if min >= max || *step < 1 || value < min || value > max =>
+                {
                     return Err(ViewError::Number(row.id.clone()));
+                }
+                Control::Choice { options, selected }
+                    if selected.is_some_and(|i| i >= options.len()) =>
+                {
+                    return Err(ViewError::Choice(row.id.clone()));
+                }
+                Control::Progress { done: Some(done) }
+                    if !done.is_finite() || !(0.0..=1.0).contains(done) =>
+                {
+                    return Err(ViewError::Progress(row.id.clone()));
                 }
                 Control::Arrange {
                     width,
@@ -255,8 +298,24 @@ impl View {
                     {
                         return Err(ViewError::Arrange(row.id.clone()));
                     }
+                    let mut block_ids = std::collections::HashSet::new();
+                    for block in blocks {
+                        if block.id.is_empty() || !block_ids.insert(&block.id) {
+                            return Err(ViewError::Arrange(row.id.clone()));
+                        }
+                    }
                 }
                 _ => {}
+            }
+        }
+        if let Some(dialog) = &self.dialog {
+            for button in &dialog.buttons {
+                if button.id.is_empty() {
+                    return Err(ViewError::NoId(button.label.clone()));
+                }
+                if !control_ids.insert(button.id.as_str()) {
+                    return Err(ViewError::SameId(button.id.clone()));
+                }
             }
         }
         Ok(())
@@ -266,15 +325,19 @@ impl View {
 /// Why a view cannot be shown.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum ViewError {
-    #[error("the view has more than {MAX_ROWS} rows")]
+    #[error("the view has more than {MAX_ROWS} rendered rows and buttons")]
     TooManyRows,
-    #[error("the row \"{0}\" has a control but no id")]
+    #[error("the control \"{0}\" has no id")]
     NoId(String),
-    #[error("two rows have the id \"{0}\"")]
+    #[error("two controls have the id \"{0}\"")]
     SameId(String),
-    #[error("the number \"{0}\" has no range")]
+    #[error("the number \"{0}\" has an invalid range or value")]
     Number(String),
-    #[error("the blocks of \"{0}\" are not within 4096 pixels")]
+    #[error("the choice \"{0}\" has an invalid selection")]
+    Choice(String),
+    #[error("the progress \"{0}\" is outside 0 to 1")]
+    Progress(String),
+    #[error("the blocks of \"{0}\" have invalid geometry or ids")]
     Arrange(String),
 }
 
@@ -436,6 +499,75 @@ mod tests {
         assert_eq!(
             View::new().section(many).check(),
             Err(ViewError::TooManyRows)
+        );
+    }
+
+    #[test]
+    fn set_117_118_all_controls_are_bounded_and_identified() {
+        let one = |control| {
+            View::new()
+                .section(Section::new("").row(Row::new("control", "Control").control(control)))
+                .check()
+        };
+        assert_eq!(
+            one(Control::Choice {
+                options: vec!["a".into()],
+                selected: Some(1),
+            }),
+            Err(ViewError::Choice("control".into()))
+        );
+        assert_eq!(
+            one(Control::Progress { done: Some(f32::NAN) }),
+            Err(ViewError::Progress("control".into()))
+        );
+        assert_eq!(
+            one(Control::Number {
+                min: 0,
+                max: 10,
+                step: 1,
+                value: 11,
+            }),
+            Err(ViewError::Number("control".into()))
+        );
+        assert_eq!(
+            one(Control::Arrange {
+                width: 100.0,
+                height: 100.0,
+                blocks: vec![Block {
+                    id: String::new(),
+                    width: 10.0,
+                    height: 10.0,
+                    ..Block::default()
+                }],
+            }),
+            Err(ViewError::Arrange("control".into()))
+        );
+        assert_eq!(
+            one(Control::Buttons(vec![Button::new("", "Go")])),
+            Err(ViewError::NoId("Go".into()))
+        );
+        assert_eq!(
+            one(Control::Buttons(vec![Button::new("go", "Go"), Button::new("go", "Again")])),
+            Err(ViewError::SameId("go".into()))
+        );
+        assert_eq!(
+            one(Control::Buttons(
+                (0..=MAX_ROWS)
+                    .map(|n| Button::new(format!("button-{n}"), "Go"))
+                    .collect(),
+            )),
+            Err(ViewError::TooManyRows)
+        );
+        let dialog = Dialog {
+            buttons: vec![Button::new("go", "Go")],
+            ..Dialog::default()
+        };
+        assert_eq!(
+            View::new()
+                .section(Section::new("").row(Row::new("go", "Go").clickable()))
+                .dialog(dialog)
+                .check(),
+            Err(ViewError::SameId("go".into()))
         );
     }
 }

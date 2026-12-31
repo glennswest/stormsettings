@@ -262,7 +262,10 @@ impl Core {
                     .pages
                     .get(&id)
                     .and_then(|s| s.installed.as_ref())
-                    .is_some_and(|p| p.stamp == page.stamp && p.met == page.met);
+                    .is_some_and(|p| {
+                        p.stamp == page.stamp && p.met == page.met && p.payload == page.payload
+                    })
+                && self.pages.get(&id).is_some_and(|s| s.origin == origin);
             if same {
                 continue;
             }
@@ -860,6 +863,51 @@ mod tests {
         });
         assert!(!core.pages.contains_key("native"));
         assert_eq!(core.about.lock().unwrap().refused.len(), 1);
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn set_107_duplicate_fallback_uses_new_payload() {
+        let root = fixture();
+        page(&root, "a", "wifi", "", "wifi.enabled");
+        page(&root, "b", "wifi", "", "wifi.enabled");
+        for folder in ["a", "b"] {
+            let dir = root.join(folder);
+            let manifest = std::fs::read_to_string(dir.join("manifest.toml")).unwrap();
+            let manifest = manifest.replace("/bin/true", "run");
+            std::fs::write(dir.join("manifest.toml"), manifest).unwrap();
+            std::fs::write(dir.join("run"), b"program").unwrap();
+        }
+        let mut core = Core::new(Dirs {
+            system: vec![root.clone()],
+            user: None,
+        });
+        assert_eq!(
+            core.pages["wifi"].installed.as_ref().unwrap().payload,
+            root.join("a/run")
+        );
+        let fallback_stamp = core
+            .dirs
+            .scan()
+            .into_iter()
+            .find(|found| found.dir == root.join("b"))
+            .unwrap()
+            .page
+            .unwrap()
+            .stamp;
+        core.pages
+            .get_mut("wifi")
+            .unwrap()
+            .installed
+            .as_mut()
+            .unwrap()
+            .stamp = fallback_stamp;
+        std::fs::remove_dir_all(root.join("a")).unwrap();
+        core.rescan();
+        assert_eq!(
+            core.pages["wifi"].installed.as_ref().unwrap().payload,
+            root.join("b/run")
+        );
         std::fs::remove_dir_all(root).unwrap();
     }
 
