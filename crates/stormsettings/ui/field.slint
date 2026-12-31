@@ -3,6 +3,8 @@ import { Tokens } from "tokens.slint";
 export component Field inherits Rectangle {
     in property <bool> secret;
     in property <bool> enabled: true;
+    in property <string> placeholder;
+    in property <bool> focus-requested;
     in-out property <string> text <=> input.text;
     callback edited(string);
     callback accepted();
@@ -13,6 +15,15 @@ export component Field inherits Rectangle {
     background: Tokens.surface-0;
     border-width: input.has-focus ? 2px : 1px;
     border-color: input.has-focus ? Tokens.focus-ring : Tokens.surface-3;
+    init => { if root.focus-requested { input.focus(); } }
+    if root.text == "" : Text {
+        x: Tokens.space-3;
+        width: parent.width - 2 * Tokens.space-3;
+        height: 100%;
+        text: root.placeholder;
+        color: Tokens.text-secondary;
+        vertical-alignment: center;
+    }
     input := TextInput {
         x: Tokens.space-3;
         width: parent.width - 2 * Tokens.space-3;

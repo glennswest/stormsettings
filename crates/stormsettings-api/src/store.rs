@@ -3,7 +3,9 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::Write as _;
+use std::os::unix::fs::OpenOptionsExt as _;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use crate::{Key, Value};
 
@@ -134,7 +136,7 @@ pub struct Store {
 
 impl Store {
     /// The settings in `admin_dir` ([`ADMIN_DIR`]) and `file` ([`USER_FILE`]). A user's file that
-    /// cannot be parsed is not used, and is moved aside before another is written.
+    /// cannot be parsed is not used; it is left untouched when a write is attempted.
     pub fn open(admin_dir: &Path, file: PathBuf) -> Self {
         let user = read_user(&file).unwrap_or_default();
         Self {
@@ -176,13 +178,7 @@ impl Store {
         }
         let failed = |e: String| StoreError::File(self.file.clone(), e);
         // What was written there meanwhile stays.
-        let mut user = match read_user(&self.file) {
-            Ok(user) => user,
-            Err(why) => {
-                move_aside(&self.file).map_err(|e| failed(format!("{why}; {e}")))?;
-                BTreeMap::new()
-            }
-        };
+        let mut user = read_user(&self.file).map_err(failed)?;
         user.insert(key.id.clone(), untyped(value));
         write_atomic(&self.file, &to_toml(&user)).map_err(|e| failed(e.to_string()))?;
         self.user = user;
@@ -226,34 +222,36 @@ fn to_toml(values: &BTreeMap<String, toml::Value>) -> String {
     text
 }
 
-fn move_aside(file: &Path) -> std::io::Result<()> {
-    let seconds = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0, |d| d.as_secs());
-    let mut to = file.as_os_str().to_owned();
-    to.push(format!(".rejected-{seconds}"));
-    std::fs::rename(file, to)
-}
-
 /// Replace `path` so that a reader finds the old text or the new one, also after a crash.
 pub fn write_atomic(path: &Path, text: &str) -> std::io::Result<()> {
+    static NEXT: AtomicU64 = AtomicU64::new(0);
     let dir = path
         .parent()
         .ok_or_else(|| std::io::Error::other("it has no directory"))?;
     std::fs::create_dir_all(dir)?;
     let mut name = std::ffi::OsString::from(".");
     name.push(path.file_name().unwrap_or_default());
-    name.push(format!(".{}", std::process::id()));
+    name.push(format!(
+        ".{}.{}",
+        std::process::id(),
+        NEXT.fetch_add(1, Ordering::Relaxed)
+    ));
     let new = dir.join(name);
     let written = (|| {
-        let mut file = std::fs::File::create(&new)?;
+        let mut file = std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .mode(0o600)
+            .open(&new)?;
         file.write_all(text.as_bytes())?;
         file.sync_all()?;
-        std::fs::rename(&new, path)?;
-        std::fs::File::open(dir)?.sync_all()
+        std::fs::rename(&new, path)
     })();
     if written.is_err() {
         let _ = std::fs::remove_file(&new);
+    } else {
+        // Once renamed, the new file is visible. A directory sync failure cannot roll it back.
+        let _ = std::fs::File::open(dir).and_then(|d| d.sync_all());
     }
     written
 }
@@ -354,18 +352,17 @@ mod tests {
     }
 
     #[test]
-    fn set_113_a_a_broken_user_file_is_kept_aside() {
+    fn set_113_a_a_broken_user_file_is_unchanged() {
         let dirs = Dirs::new("broken-user");
         std::fs::create_dir_all(dirs.0.join("user")).unwrap();
         std::fs::write(dirs.file(), "a.b = \n").unwrap();
         let mut store = dirs.open();
-        store.set(&key("a.b"), &5i64.into()).unwrap();
-        let aside = std::fs::read_dir(dirs.0.join("user"))
-            .unwrap()
-            .filter_map(Result::ok)
-            .find(|e| e.file_name().to_string_lossy().contains(".rejected-"))
-            .unwrap();
-        assert_eq!(std::fs::read_to_string(aside.path()).unwrap(), "a.b = \n");
+        assert!(matches!(
+            store.set(&key("a.b"), &5i64.into()),
+            Err(StoreError::File(..))
+        ));
+        assert_eq!(std::fs::read_to_string(dirs.file()).unwrap(), "a.b = \n");
+        assert_eq!(std::fs::read_dir(dirs.0.join("user")).unwrap().count(), 1);
     }
 
     #[test]

@@ -91,7 +91,7 @@ pub struct Core {
     desk_admin: Admin,
     desk_values: BTreeMap<String, Value>,
     followed: BTreeSet<String>,
-    pending: Option<String>,
+    pending: Option<(String, Option<String>)>,
     tx: Sender<Message>,
     rx: Receiver<Message>,
     scan: Vec<Found>,
@@ -352,7 +352,7 @@ impl Core {
             && let Some(m) = slot.manifest()
             && !self.grants.allow(id, &m.capabilities)
         {
-            self.pending = Some(id.into());
+            self.pending = Some((id.into(), None));
             return;
         }
         let source = slot.source.clone();
@@ -419,7 +419,7 @@ impl Core {
     }
 
     pub fn grant(&mut self, allow: bool) {
-        let Some(id) = self.pending.take() else {
+        let Some((id, argument)) = self.pending.take() else {
             return;
         };
         if !allow {
@@ -436,7 +436,7 @@ impl Core {
             } else {
                 self.start(&id);
                 if self.selected == id {
-                    self.send(&id, ToPage::Event(Event::Opened { argument: None }));
+                    self.send(&id, ToPage::Event(Event::Opened { argument }));
                 }
             }
         }
@@ -458,7 +458,13 @@ impl Core {
         }
         self.selected = target.clone();
         self.start(&target);
-        self.send(&target, ToPage::Event(Event::Opened { argument: arg }));
+        if let Some((pending, waiting)) = &mut self.pending
+            && pending == &target
+        {
+            *waiting = arg;
+        } else {
+            self.send(&target, ToPage::Event(Event::Opened { argument: arg }));
+        }
     }
 
     pub fn event(&mut self, event: Event) {
@@ -725,7 +731,7 @@ impl Core {
             title: slot.map_or_else(|| "Search".into(), |s| s.title(&self.selected)),
             nav,
             view,
-            pending: self.pending.as_ref().and_then(|id| {
+            pending: self.pending.as_ref().and_then(|(id, _)| {
                 self.pages.get(id).and_then(Slot::manifest).map(|m| {
                     (
                         m.title.clone(),
@@ -853,6 +859,29 @@ mod tests {
         });
         assert!(!core.pages.contains_key("native"));
         assert_eq!(core.about.lock().unwrap().refused.len(), 1);
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn set_106_110_granted_page_keeps_deep_link_argument() {
+        let root = fixture();
+        let dir = root.join("radio");
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(
+            dir.join("manifest.toml"),
+            "id = \"radio\"\ntitle = \"Radio\"\nversion = \"1\"\napi-version = \"0.1\"\nkind = \"settings-page\"\ngroup = \"network\"\ncapabilities = [\"session-bus:org.example.Radio\"]\n",
+        )
+        .unwrap();
+        std::fs::write(dir.join("extension.wasm"), b"component").unwrap();
+        let mut core = Core::new(Dirs {
+            system: vec![],
+            user: Some(root.clone()),
+        });
+        core.open("radio", Some("station-7".into()));
+        assert_eq!(
+            core.pending,
+            Some(("radio".into(), Some("station-7".into())))
+        );
         std::fs::remove_dir_all(root).unwrap();
     }
 

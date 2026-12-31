@@ -4,6 +4,7 @@ mod bus;
 mod core;
 mod discover;
 mod grants;
+mod icons;
 mod instance;
 mod search;
 mod wasm;
@@ -72,7 +73,12 @@ fn args() -> anyhow::Result<Args> {
     })
 }
 
-fn rows(core: &Core, snapshot: &Snapshot, drafts: &BTreeMap<String, String>) -> Vec<ui::PageRow> {
+fn rows(
+    core: &Core,
+    snapshot: &Snapshot,
+    drafts: &BTreeMap<String, String>,
+    icons: &mut icons::Icons,
+) -> Vec<ui::PageRow> {
     let mut rows = Vec::new();
     for section in &snapshot.view.sections {
         if !section.title.is_empty() {
@@ -93,6 +99,7 @@ fn rows(core: &Core, snapshot: &Snapshot, drafts: &BTreeMap<String, String>) -> 
             let mut r = ui::PageRow {
                 id: row.id.clone().into(),
                 icon: row.icon.clone().into(),
+                icon_image: icons.get(&row.icon),
                 title: row.title.clone().into(),
                 subtitle: row.subtitle.clone().into(),
                 enabled: row.enabled,
@@ -121,11 +128,13 @@ fn rows(core: &Core, snapshot: &Snapshot, drafts: &BTreeMap<String, String>) -> 
                     r.increase = value < max;
                 }
                 Control::Text {
-                    value, password, ..
+                    value, placeholder, password, focus,
                 } => {
                     r.kind = "text".into();
                     r.value = drafts.get(&row.id).unwrap_or(value).clone().into();
+                    r.placeholder = placeholder.clone().into();
                     r.secret = *password;
+                    r.focus_requested = *focus;
                 }
                 Control::Buttons(buttons) => {
                     if let Some(button) = buttons.first() {
@@ -218,6 +227,7 @@ fn paint(
     drafts: &BTreeMap<String, String>,
     previous: &mut Option<Snapshot>,
     row_model: &Rc<VecModel<ui::PageRow>>,
+    icons: &mut icons::Icons,
 ) {
     let snapshot = core.snapshot();
     let status = snapshot.view.status.as_ref().map(|s| s.text.clone());
@@ -245,6 +255,7 @@ fn paint(
                 title: group.clone().into(),
                 group: "".into(),
                 icon: "".into(),
+                icon_image: Default::default(),
             });
         }
         pages.push(ui::NavItem {
@@ -252,10 +263,11 @@ fn paint(
             title: nav.title.clone().into(),
             group: nav.group.clone().into(),
             icon: nav.icon.clone().into(),
+            icon_image: icons.get(&nav.icon),
         });
     }
     window.set_pages(ModelRc::new(VecModel::from(pages)));
-    let next_rows = rows(core, &snapshot, drafts);
+    let next_rows = rows(core, &snapshot, drafts, icons);
     while row_model.row_count() > next_rows.len() {
         row_model.remove(row_model.row_count() - 1);
     }
@@ -289,6 +301,7 @@ fn paint(
                 ..snapshot.clone()
             },
             drafts,
+            icons,
         ))));
         window.set_dialog_buttons(ModelRc::new(VecModel::from(
             dialog
@@ -406,6 +419,7 @@ fn main() -> anyhow::Result<()> {
     let mut last_tick = Instant::now();
     let mut last_probe = Instant::now();
     let mut tick_page = String::new();
+    let mut icons = icons::Icons::new();
     timer.start(TimerMode::Repeated, Duration::from_millis(100), move || {
         if let Some(window) = weak.upgrade() {
             let mut core = core.borrow_mut();
@@ -425,7 +439,7 @@ fn main() -> anyhow::Result<()> {
                 core.event(Event::Tick);
                 last_tick = Instant::now();
             }
-            paint(&window, &core, &drafts.borrow(), &mut previous, &row_model);
+            paint(&window, &core, &drafts.borrow(), &mut previous, &row_model, &mut icons);
         }
     });
     window.run()?;

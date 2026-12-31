@@ -3,12 +3,13 @@ import { Button, ComboBox } from "widgets.slint";
 import { Field } from "field.slint";
 import { Switch } from "switch.slint";
 
-export struct NavItem { id: string, title: string, group: string, icon: string }
+export struct NavItem { id: string, title: string, group: string, icon: string, icon-image: image }
 export struct BlockItem { id: string, label: string, x: float, y: float, width: float, height: float, selected: bool }
 export struct PageRow {
-    id: string, icon: string, title: string, subtitle: string,
+    id: string, icon: string, icon-image: image, title: string, subtitle: string,
     kind: string, enabled: bool, checked: bool, value: string,
-    decrease: bool, increase: bool, choices: [string], choice: int, secret: bool, blocks: [BlockItem],
+    decrease: bool, increase: bool, choices: [string], choice: int, secret: bool,
+    placeholder: string, focus-requested: bool, blocks: [BlockItem],
 }
 
 export component SettingsWindow inherits Window {
@@ -67,7 +68,7 @@ export component SettingsWindow inherits Window {
                             HorizontalLayout {
                                 padding-left: Tokens.space-2;
                                 padding-right: Tokens.space-2;
-                                if page.icon != "" : Text { text: page.icon; color: Tokens.text-secondary; vertical-alignment: center; }
+                                if page.icon != "" : Image { source: page.icon-image; width: 24px; height: 24px; image-fit: contain; }
                                 Text { text: page.title; color: page.id == "" ? Tokens.text-secondary : Tokens.text-primary; vertical-alignment: center; }
                             }
                             if page.id != "" : TouchArea { clicked => { root.open-page(page.id); } }
@@ -99,7 +100,7 @@ export component SettingsWindow inherits Window {
                                 padding-left: Tokens.space-3;
                                 padding-right: Tokens.space-3;
                                 spacing: Tokens.space-3;
-                                if row.icon != "" : Text { text: row.icon; color: Tokens.text-secondary; vertical-alignment: center; }
+                                if row.icon != "" : Image { source: row.icon-image; width: 24px; height: 24px; image-fit: contain; }
                                 VerticalLayout {
                                     vertical-stretch: 1;
                                     alignment: center;
@@ -115,7 +116,7 @@ export component SettingsWindow inherits Window {
                                     Button { text: "+"; enabled: row.enabled && row.increase; clicked => { root.number-step(row.id, true); } }
                                 }
                                 if row.kind == "text" : Field {
-                                    text: row.value; secret: row.secret; enabled: row.enabled;
+                                    text: row.value; secret: row.secret; enabled: row.enabled; placeholder: row.placeholder; focus-requested: row.focus-requested;
                                     edited(value) => { root.edited(row.id, value); }
                                     accepted => { root.submitted(row.id, self.text); }
                                 }
@@ -178,8 +179,32 @@ export component SettingsWindow inherits Window {
                             Text { text: row.value; color: Tokens.text-primary; vertical-alignment: center; }
                             Button { text: "+"; enabled: row.enabled && row.increase; clicked => { root.number-step(row.id, true); } }
                         }
-                        if row.kind == "text" : Field { text: row.value; secret: row.secret; enabled: row.enabled; edited(value) => { root.edited(row.id, value); } accepted => { root.submitted(row.id, self.text); } }
+                        if row.kind == "text" : Field { text: row.value; secret: row.secret; enabled: row.enabled; placeholder: row.placeholder; focus-requested: row.focus-requested; edited(value) => { root.edited(row.id, value); } accepted => { root.submitted(row.id, self.text); } }
                         if row.kind == "button" : Button { text: row.value; enabled: row.enabled; clicked => { root.clicked(row.id); } }
+                        if row.kind == "click" : Button { text: "Open"; enabled: row.enabled; clicked => { root.clicked(row.id); } }
+                        if row.kind == "progress" : Text { text: row.value; color: Tokens.text-primary; vertical-alignment: center; }
+                        if row.kind == "arrange" : Rectangle {
+                            width: 320px; height: 112px; background: Tokens.surface-2;
+                            for block in row.blocks : Rectangle {
+                                property <length> dx;
+                                property <length> dy;
+                                x: block.x * 1px + self.dx; y: block.y * 1px + self.dy;
+                                width: block.width * 1px; height: block.height * 1px;
+                                background: block.selected ? Tokens.surface-3 : Tokens.surface-1;
+                                border-color: Tokens.surface-3; border-width: 1px;
+                                Text { text: block.label; color: Tokens.text-primary; horizontal-alignment: center; vertical-alignment: center; }
+                                TouchArea {
+                                    moved => { if self.pressed { parent.dx += self.mouse-x - self.pressed-x; parent.dy += self.mouse-y - self.pressed-y; } }
+                                    pointer-event(e) => {
+                                        if e.kind == PointerEventKind.down { root.block-pressed(row.id, block.id); }
+                                        if e.kind == PointerEventKind.up {
+                                            root.block-moved(row.id, block.id, (block.x * 1px + parent.dx) / 1px, (block.y * 1px + parent.dy) / 1px);
+                                            parent.dx = 0; parent.dy = 0;
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
