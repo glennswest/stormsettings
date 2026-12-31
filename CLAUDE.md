@@ -34,5 +34,11 @@ Version 0.1.0 (pre-release).
   portability. Page API 0.2 includes the Wasm stop export.
   The full source audit also covered view bounds and action IDs, duplicate-page fallback and
   page-initiated navigation drafts. Batch build and test follow the pushed code.
+- In progress (2026-12-31): #1, second audit. Host fixes: page messages are bounded and never starve
+  the window, text fields keep their text when rows move and follow the page otherwise, dialogs keep
+  their fields and close with Esc, a failed write is shown without stopping the page, the dark scheme,
+  `--list` waits for probed pages, pages are stopped when Settings closes. Then the acceptance tests
+  the spec names and the crates lack (SET-101, 103, 104, 105, 107, 111, 115 to 119, 121), the window
+  moved from `main` to `app` so they can drive it. Then one `sc-build`.
 - #2 awaits the owner's choice of which projects own the Sound, Input, Network, Power and
   Notifications pages; this repository owns their page contract and host only.
