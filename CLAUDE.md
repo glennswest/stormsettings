@@ -28,4 +28,7 @@ own but Search and About Settings; every other page lives in the project that ow
 Version 0.1.0 (pre-release).
 
 - Code complete (2026-12-30): #1, the page API, host, discovery, page execution, settings,
-  search, deep links and window. Batch build and test round follow the pushed code.
+  search, deep links and window. The source audit also fixed permission gated deep links, failed
+  writes, icon rendering and field and dialog controls. Batch build and test follow the pushed code.
+- #2 awaits the owner's choice of which projects own the Sound, Input, Network, Power and
+  Notifications pages; this repository owns their page contract and host only.

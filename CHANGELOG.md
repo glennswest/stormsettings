@@ -5,6 +5,7 @@
 ### 2026-12-30
 - **feat (#1):** add the versioned page API, native and Wasm page runners, manifest discovery, live page updates, typed settings and admin locks, search, deep links, and the Settings host window.
 - **docs (#1):** describe page packaging, CLI usage, the spec and its acceptance cases.
+- **fix (#1):** preserve deep link arguments through user page grants, keep damaged settings files unchanged on failed writes, and render page icons, field hints and dialog controls.
 
 ### 2026-12-26
 - **chore:** repository created (owner, 2026-12-26: "yes, create them and move the issues").
