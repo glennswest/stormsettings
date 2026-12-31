@@ -180,7 +180,7 @@ pub struct Manifest {
     pub title: String,
     pub version: String,
     pub kind: PageKind,
-    /// A name from the icon theme.
+    /// A name in the icon theme `stormdesk` or `hicolor`, or the absolute path of an SVG or PNG file.
     pub icon: String,
     pub group: Group,
     /// The place in the group; pages with the same are by title.

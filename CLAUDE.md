@@ -40,5 +40,7 @@ Version 0.1.0 (pre-release).
   Wasm pages; #5, the layout. Build `sc-build-7f3da945ae` of 4b97afc: 67 tests, and 55 of them again on
   stormrt (all but the window's). Its RPM is on StormStar, `appstream` dev. Not run yet: the package
   in an image of Lite, on StormKernel.
+- In progress (2026-12-31): #3, a test for each claim of the page guide's paragraph on controls and
+  icons; then the build that ran them is named there.
 - #2 awaits the owner's choice of which projects own the Sound, Input, Network, Power and
   Notifications pages; this repository owns their page contract and host only.

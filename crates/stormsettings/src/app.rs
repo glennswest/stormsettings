@@ -871,6 +871,91 @@ mod tests {
     }
 
     #[test]
+    fn set_117_c_what_a_control_shows() {
+        let s = Screen::new(2400.0);
+        let hints = || s.all(AccessibleRole::Text, "Type here").len();
+        assert_eq!(hints(), 1);
+        s.click(AccessibleRole::TextInput, "Text");
+        s.write("x");
+        s.step();
+        assert_eq!(hints(), 0);
+
+        // Nothing is chosen, and then something is.
+        s.open("example", Some("do=none"));
+        let colour = || s.beside("Colour", AccessibleRole::Combobox, "");
+        let shows = |text: &str| {
+            s.until(text, |_| {
+                let value = colour().accessible_value().unwrap_or_default();
+                (value == text).then_some(())
+            });
+        };
+        shows("");
+        s.choose("Colour", 0);
+        shows("Red");
+
+        let area = ElementHandle::find_by_element_type_name(&s.app.window, "Arrange").next();
+        let size = area.unwrap().size();
+        assert_eq!((size.width, size.height), (320.0, 120.0));
+    }
+
+    #[test]
+    fn set_117_d_disabled_rows_cannot_be_used() {
+        let s = Screen::new(2400.0);
+        s.open("example", Some("do=disable"));
+        s.until("the rows to be disabled", |s| {
+            let lamp = s.one(AccessibleRole::Switch, "Lamp");
+            (lamp.accessible_enabled() == Some(false)).then_some(())
+        });
+        let before = s.view().sections;
+        s.click(AccessibleRole::Switch, "Lamp");
+        s.choose("Colour", 2);
+        s.beside("Number", AccessibleRole::Button, "+")
+            .mock_single_click(PointerEventButton::Left);
+        s.click(AccessibleRole::TextInput, "Text");
+        s.write("x");
+        for button in ["Ask", "Tick", "Search", "two"] {
+            s.click(AccessibleRole::Button, button);
+        }
+        // The page has answered all that came before this.
+        s.open("example", Some("after"));
+        s.until_says("Opened with after");
+        assert_eq!(s.snapshot().selected, "example");
+        assert_eq!(s.view().sections, before);
+        assert!(s.view().dialog.is_none());
+        assert_eq!(s.typed("Text"), "");
+    }
+
+    #[test]
+    fn set_117_e_a_dialog_has_the_controls_of_a_page_and_can_be_closed() {
+        // So high that no row of the page is beside one of the dialog.
+        let s = Screen::new(3200.0);
+        s.open("example", Some("do=bare"));
+        s.until("the dialog", |s| {
+            s.app.window.get_dialog_open().then_some(())
+        });
+        s.step();
+        s.click(AccessibleRole::Switch, "Dialog lamp");
+        s.until_control("d-lamp", |c| *c == Control::Switch { on: true });
+        s.choose("Dialog colour", 1);
+        s.until_control(
+            "d-colour",
+            |c| matches!(c, Control::Choice { selected, .. } if *selected == Some(1)),
+        );
+        s.beside("Dialog number", AccessibleRole::Button, "+")
+            .mock_single_click(PointerEventButton::Left);
+        s.until_control(
+            "d-number",
+            |c| matches!(c, Control::Number { value, .. } if *value == 4),
+        );
+        // It has no button of its own.
+        s.click(AccessibleRole::Button, "Close");
+        s.until_says("Not answered");
+        s.until("the dialog to close", |s| {
+            (!s.app.window.get_dialog_open()).then_some(())
+        });
+    }
+
+    #[test]
     fn set_112_a_113_a_114_a_keys_are_stored_and_the_page_is_told() {
         let s = Screen::new(2400.0);
         s.click(AccessibleRole::Switch, "Greet by name");
@@ -1082,7 +1167,7 @@ mod tests {
             assert!(colours.len() > 8, "{name} has {} colours", colours.len());
             // The corner has nothing but the window's ground.
             let corner = pixels.last().unwrap();
-            (corner.r, corner.g, corner.b)
+            ((corner.r, corner.g, corner.b), colours)
         };
         let show = |page: &str, argument: Option<&str>| {
             let argument = argument.map(ToOwned::to_owned);
@@ -1099,10 +1184,25 @@ mod tests {
         show(about::ID, None);
         draw("about-light");
         show("example", None);
-        let light = draw("example-light");
+        let (light, _) = draw("example-light");
         app.window.set_dark(true);
-        let dark = draw("example-dark");
+        let (dark, _) = draw("example-dark");
         assert_ne!(light, dark);
+        // An icon of each format is in the picture, in a colour nothing else has.
+        example::svg(&fixture.path("icon.svg"), 24, "#ff00ff");
+        example::png(&fixture.path("icon.png"), 24, [0, 255, 255]);
+        for (format, colour) in [("svg", (255, 0, 255)), ("png", (0, 255, 255))] {
+            let path = fixture.path(&format!("icon.{format}"));
+            let path = path.to_str().unwrap();
+            let argument = Some(format!("icon={path}"));
+            app.state.core.borrow_mut().open("example", argument);
+            example::wait(path, || {
+                app.state.tick(&app.window);
+                app.state.rows.iter().any(|r| r.icon == path).then_some(())
+            });
+            let (_, colours) = draw(&format!("icon-{format}"));
+            assert!(colours.contains(&colour), "no {format} icon");
+        }
         app.state
             .core
             .borrow_mut()

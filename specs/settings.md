@@ -38,6 +38,7 @@ differ, this one holds for the Settings app. API version: 0.2.
 | SET-121 | MUST | About Settings shows the version, the API version, the pages installed, those that did not load and why, Slint's attribution with its `AboutSlint` widget, and the licences of the software in Settings. |
 | SET-122 | MUST | `stormsettings --list` prints the pages with their state, without a window; it waits at most 5 s for probed pages to answer. `--pages DIR` adds a directory of pages, for those who write one. |
 | SET-123 | MUST | The window follows stormdesk's light or dark scheme while it is open. |
+| SET-124 | MUST | An icon of a page or row is a name in the icon theme `stormdesk` or, failing that, `hicolor`, or the absolute path of a file that ends in `.svg` or `.png`. One that is missing, cannot be read or is larger than 4 MiB leaves its place empty (#3). |
 
 ## Acceptance
 
@@ -80,6 +81,13 @@ Each is a test of the same number in the crates.
   its event.
 - **SET-117-b** — Given a dialog, then Esc and a press outside close it, a press beside its controls does
   not, and its password is neither told nor kept.
+- **SET-117-c** — Given a text without a value, a choice without a selection and an area of 320 × 120, then
+  the placeholder shows until something is typed, the choice is empty until one is chosen, and the area
+  has that size in pixels (#3).
+- **SET-117-d** — Given disabled rows with every control, when each is pressed, then the page gets no
+  event (#3).
+- **SET-117-e** — Given a dialog with a switch, a choice and a number and no button, then they work as on
+  a page, and it has a Close button, which sends `DialogClosed` (#3).
 - **SET-118-a** — Given a page that sends more than 8 MiB or more than 2000 rows, then that page
   stops with a reason while Settings remains responsive.
 - **SET-118-b** — Given a page that sends duplicate or empty action ids, an out-of-range number or
@@ -95,3 +103,5 @@ Each is a test of the same number in the crates.
 - **SET-122-a** — Given `--list` and `--pages DIR`, then pages in DIR appear with a state without
   opening a window.
 - **SET-123-a** — Given the window, when the scheme changes, then it is drawn in the other colours.
+- **SET-124-a** — Given icons in both themes and as files, then a name finds stormdesk's first, an SVG and
+  a PNG file are in the window's picture, and any other leaves the place empty (#3).

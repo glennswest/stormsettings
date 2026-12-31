@@ -9,7 +9,7 @@ use stormsettings_api::{
 #[derive(Debug)]
 pub struct Example {
     on: bool,
-    colour: usize,
+    colour: Option<usize>,
     number: i64,
     text: String,
     asking: bool,
@@ -24,6 +24,10 @@ pub struct Example {
     away: bool,
     /// Fail in `stop`, which shows that it was called (SET-104).
     fail_at_stop: bool,
+    /// Rows that cannot be used, an icon, and a dialog without buttons (SET-117, SET-124).
+    disabled: bool,
+    icon: String,
+    bare: bool,
 }
 
 const COLOURS: [&str; 3] = ["Red", "Green", "Blue"];
@@ -32,7 +36,7 @@ impl Default for Example {
     fn default() -> Self {
         Self {
             on: false,
-            colour: 0,
+            colour: Some(0),
             number: 3,
             text: String::new(),
             asking: false,
@@ -44,11 +48,30 @@ impl Default for Example {
             more: 0,
             away: false,
             fail_at_stop: false,
+            disabled: false,
+            icon: "system-search".into(),
+            bare: false,
         }
     }
 }
 
 impl Example {
+    fn choice(&self) -> Control {
+        Control::Choice {
+            options: COLOURS.map(String::from).to_vec(),
+            selected: self.colour,
+        }
+    }
+
+    fn stepper(&self) -> Control {
+        Control::Number {
+            min: 0,
+            max: 10,
+            step: 1,
+            value: self.number,
+        }
+    }
+
     fn blocks(&self) -> Vec<Block> {
         let block = |id: &str, (x, y): (f32, f32)| Block {
             id: id.into(),
@@ -111,6 +134,9 @@ impl Example {
             "stop" => self.fail_at_stop = true,
             "away" => self.away = true,
             "more" => self.more += 1,
+            "none" => self.colour = None,
+            "disable" => self.disabled = true,
+            "bare" => (self.asking, self.bare) = (true, true),
             "rows" => self.more = stormsettings_api::MAX_ROWS,
             "huge" => self.said = "x".repeat(stormsettings_api::MAX_MESSAGE),
             "flood" => {
@@ -140,16 +166,6 @@ impl Page for Example {
             .fold(Section::new("Settings"), |s, k| {
                 s.row(Row::setting(format!("example.{k}")))
             });
-        let choice = Control::Choice {
-            options: COLOURS.map(String::from).to_vec(),
-            selected: Some(self.colour),
-        };
-        let number = Control::Number {
-            min: 0,
-            max: 10,
-            step: 1,
-            value: self.number,
-        };
         let text = Control::Text {
             value: self.text.clone(),
             placeholder: "Type here".into(),
@@ -168,20 +184,20 @@ impl Page for Example {
             Section::new("Controls").note("One of every control a page can have."),
             |section, n| section.row(Row::new(format!("more-{n}"), format!("Row {n}"))),
         );
-        let controls = more
+        let mut controls = more
             .row(
                 Row::new("lamp", "Lamp")
                     .subtitle("A switch")
                     .switch(self.on),
             )
-            .row(Row::new("colour", "Colour").control(choice))
-            .row(Row::new("number", "Number").control(number))
+            .row(Row::new("colour", "Colour").control(self.choice()))
+            .row(Row::new("number", "Number").control(self.stepper()))
             .row(Row::new("text", "Text").control(text))
             .row(Row::new("done", "Progress").control(progress))
             .row(
                 Row::new("link", "Search")
                     .subtitle("A row to click")
-                    .icon("system-search")
+                    .icon(self.icon.clone())
                     .clickable(),
             )
             .row(Row::new("actions", "Buttons").buttons([
@@ -189,11 +205,25 @@ impl Page for Example {
                 Button::new("fast", "Tick"),
             ]))
             .row(Row::new("blocks", "Blocks").control(arrange));
+        for row in &mut controls.rows {
+            row.enabled = !self.disabled;
+        }
         let mut view = View::new()
             .status(Level::Info, self.said.clone())
             .section(controls)
             .section(settings);
-        if self.asking {
+        if self.asking && self.bare {
+            view = view.dialog(Dialog {
+                title: "Nothing to answer".into(),
+                text: "A dialog has the controls a page has.".into(),
+                rows: vec![
+                    Row::new("d-lamp", "Dialog lamp").switch(self.on),
+                    Row::new("d-colour", "Dialog colour").control(self.choice()),
+                    Row::new("d-number", "Dialog number").control(self.stepper()),
+                ],
+                buttons: vec![],
+            });
+        } else if self.asking {
             view = view.dialog(Dialog {
                 title: "Really?".into(),
                 text: "A page can ask.".into(),
@@ -217,6 +247,7 @@ impl Page for Example {
             Event::Opened { argument: Some(a) } => match a.split_once('=') {
                 Some(("read", path)) => self.read(path),
                 Some(("call", service)) => self.call(service),
+                Some(("icon", icon)) => self.icon = icon.into(),
                 Some(("do", how)) => self.misbehave(how),
                 Some(("set", name)) => cx.set("example.name", name),
                 _ => self.said = format!("Opened with {a}"),
@@ -232,11 +263,11 @@ impl Page for Example {
                 _ => {}
             },
             Event::DialogClosed => {
-                self.asking = false;
+                (self.asking, self.bare) = (false, false);
                 self.said = "Not answered".into();
             }
             Event::Switched { on, .. } => self.on = on,
-            Event::Chosen { index, .. } => self.colour = index,
+            Event::Chosen { index, .. } => self.colour = Some(index),
             Event::Number { value, .. } => self.number = value,
             Event::Edited { id, text } if id == "text" => self.text = text,
             Event::Submitted { id, text } if id == "text" => {

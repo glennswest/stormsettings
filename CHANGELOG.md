@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### 2026-12-31
+- **test, docs (#3):** test what the page guide says of icons, placeholders, empty choices, arrange areas, disabled rows and dialogs, and say exactly which icons are found (SET-124).
 - **build (#4):** link Settings with stormrt, without C: the one C function of `wasmtime` is defined in Rust, so Lite keeps Wasm pages. `deploy/build-rpm.sh` makes the package, after the tests ran on stormrt, and `deploy/publish-rpm.sh` uploads it to StormStar's channel `appstream`.
 - **fix (#1):** open a deep link to a probed page once the page has answered, instead of always showing Search; only the page shown can open another.
 - **fix (#1):** keep the text and cursor of a field, an open choice and a block being moved when the page sends another view or rows come and go; show the page's own later value; keep nothing typed for another page or dialog.

@@ -67,7 +67,7 @@ pub struct Dialog {
 pub struct Row {
     /// Names the row in events; one in a view, and the same from view to view.
     pub id: String,
-    /// A name from the icon theme.
+    /// A name in the icon theme `stormdesk` or `hicolor`, or the absolute path of an SVG or PNG file.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub icon: String,
     pub title: String,

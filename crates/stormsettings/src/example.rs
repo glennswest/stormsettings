@@ -142,3 +142,21 @@ pub fn wait<T>(what: &str, mut step: impl FnMut() -> Option<T>) -> T {
         std::thread::sleep(Duration::from_millis(10));
     }
 }
+
+/// Write a square SVG picture of one colour.
+pub fn svg(path: &Path, side: u32, colour: &str) {
+    let text = format!(
+        r#"<svg xmlns="http://www.w3.org/2000/svg" width="{side}" height="{side}"><rect width="{side}" height="{side}" fill="{colour}"/></svg>"#
+    );
+    std::fs::write(path, text).unwrap();
+}
+
+/// Write a square PNG picture of one colour.
+pub fn png(path: &Path, side: u32, colour: [u8; 3]) {
+    let mut png = png::Encoder::new(std::fs::File::create(path).unwrap(), side, side);
+    png.set_color(png::ColorType::Rgb);
+    png.set_depth(png::BitDepth::Eight);
+    let pixels = colour.repeat((side * side) as usize);
+    let mut writer = png.write_header().unwrap();
+    writer.write_image_data(&pixels).unwrap();
+}
