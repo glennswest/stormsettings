@@ -8,7 +8,7 @@ edition = "2024"
 license = "MIT"
 authors = ["Glenn West"]
 repository = "https://github.com/glennswest/stormsettings"
-rust-version = "1.98"
+rust-version = "1.95"
 
 [workspace.dependencies]
 stormsettings-api = { path = "crates/stormsettings-api", version = "0.1.0" }

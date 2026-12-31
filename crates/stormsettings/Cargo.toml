@@ -23,8 +23,8 @@ zbus = { version = "5", default-features = false, features = ["tokio", "blocking
 # As in stormdesk: the software renderer, on stormdesk-platform (no backend of Slint's).
 slint = { version = "1.19", default-features = false, features = ["std", "compat-1-2", "renderer-software", "software-renderer-path"] }
 # Wasm pages (SET-104). Only what they need: no cache, no debugger, no profiler.
-wasmtime = { version = "52", default-features = false, features = ["runtime", "std", "cranelift", "component-model", "async", "parallel-compilation"] }
-wasmtime-wasi = { version = "52", default-features = false, features = ["p2"] }
+wasmtime = { version = "47", default-features = false, features = ["runtime", "std", "cranelift", "component-model", "async", "parallel-compilation"] }
+wasmtime-wasi = { version = "47", default-features = false, features = ["p2"] }
 
 [build-dependencies]
 slint-build = "1.19"

@@ -8,7 +8,7 @@ use stormsettings_api::{Bus, Call, CallError, Capability};
 use tracing::warn;
 use wasmtime::component::{Component as Compiled, HasSelf, Linker, ResourceTable};
 use wasmtime::{Config, Engine, ResourceLimiter, Store, Trap};
-use wasmtime_wasi::{FsPerms, WasiCtx, WasiCtxView, WasiView};
+use wasmtime_wasi::{DirPerms, FilePerms, WasiCtx, WasiCtxView, WasiView};
 
 use crate::bus;
 
@@ -161,7 +161,8 @@ impl Component {
         wasi.inherit_stderr();
         for capability in &access {
             if let Capability::Files(dir) = capability
-                && let Err(e) = wasi.preopened_dir(dir, dir.to_string_lossy(), FsPerms::ReadOnly)
+                && let Err(e) =
+                    wasi.preopened_dir(dir, dir.to_string_lossy(), DirPerms::READ, FilePerms::READ)
             {
                 // Not there on this machine: the page finds nothing, as anyone would.
                 warn!(dir = %dir.display(), "a page's directory: {e}");
