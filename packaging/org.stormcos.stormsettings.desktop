@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Settings
+Comment=Settings of the system and its apps
+Exec=stormsettings
+Icon=preferences-desktop
+Categories=Settings;
+StartupWMClass=org.stormcos.stormsettings

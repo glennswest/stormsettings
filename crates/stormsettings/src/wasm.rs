@@ -22,6 +22,18 @@ mod bindings {
 use bindings::SettingsPage;
 use bindings::stormsettings::page::host;
 
+/// The one function wasmtime has in C (its `helpers.c`): whether LLVM's libunwind is the unwinder. It
+/// is not, with glibc or with stormrt. As it is defined here, no C is linked, which stormrt refuses
+/// (#4). The name has wasmtime's version: with another one the C is back, and the package's link fails.
+mod no_c {
+    #![allow(unsafe_code)]
+
+    #[unsafe(export_name = "wasmtime_using_libunwind_47_0_4")]
+    extern "C" fn using_libunwind() -> bool {
+        false
+    }
+}
+
 /// All the memory of a page.
 const MEMORY: usize = 64 << 20;
 

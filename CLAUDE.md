@@ -21,7 +21,9 @@ own but Search and About Settings; every other page lives in the project that ow
 - No `unwrap()`/`expect()` outside tests; `unsafe` is denied.
 - What a page sends is untrusted: it is bounded, and a page that fails never takes Settings with it.
 - Text a user types into a page can be a password: never log events or views.
-- Build: `sc-build` runs `deploy/check.sh`, once per batch.
+- Build: `sc-build` runs `deploy/check.sh`, once per batch. The release build adds
+  `deploy/build-rpm.sh`; after it passes, `deploy/publish-rpm.sh` uploads the RPM to StormStar
+  (`appstream`). Its token is a private file: never print, copy or commit it.
 
 ## Work plan
 
@@ -40,5 +42,6 @@ Version 0.1.0 (pre-release).
   `--list` waits for probed pages, pages are stopped when Settings closes. Then the acceptance tests
   the spec names and the crates lack (SET-101, 103, 104, 105, 107, 111, 115 to 119, 121), the window
   moved from `main` to `app` so they can drive it. Then one `sc-build`.
+- #4: code complete, unbuilt: the package on stormrt, with Wasm pages. #5: fixed with #1, unbuilt.
 - #2 awaits the owner's choice of which projects own the Sound, Input, Network, Power and
   Notifications pages; this repository owns their page contract and host only.
